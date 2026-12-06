@@ -1,6 +1,6 @@
 # Local AI Demos
 
-I built these demos using 1 prompt each with Qwen4-35B-A3B on an RTX 3060 (12 GB) and put them live at https://mossaistudio.com/lab/#demos. The files are committed as they came out of the run, with no cleanup. This repo has the source for all of them if you want to inspect how they are put together, fork them, or keep building on them. I'll try other models for later demos.
+I built these demos using 1 prompt each and put them live at https://mossaistudio.com/lab/#demos. The model and card details are in [What is in here](#what-is-in-here). The files are committed as they came out of the run, with no cleanup. This repo has the source for all of them if you want to inspect how they are put together, fork them, or keep building on them. I'll try other models for later demos.
 
 Every demo is a single self-contained `index.html` file. Because each one came out of a single-prompt run on a 12 GB card, expect a few rough edges here and there, and feel free to take them in whatever direction you want.
 
@@ -15,6 +15,11 @@ Every demo is a single self-contained `index.html` file. Because each one came o
 | [NIGHTLINE // 84](nightline-84/index.html) | [![A neon highway at sunset with a small car, a setting sun, and a synthwave skyline.](screenshots/nightline-84.png)](nightline-84/index.html) |
 
 ## What is in here
+
+All five demos were made with the same setup:
+
+- Model: `Qwen4-35B-A3B-UD-Q4_K_M`
+- Card: RTX 3060 (12 GB)
 
 | Folder | Demo | Notes |
 | --- | --- | --- |
