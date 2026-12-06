@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07090a">
+<meta name="description" content="Five single-file browser demos built with one prompt each on a local 12 GB GPU. Three.js scenes and a synthwave racer.">
+<title>Local AI Demos</title>
+<style>
+  :root{
+    --bg:#07090a;
+    --panel:#0d1113;
+    --line:#20282c;
+    --text:#e6ecea;
+    --muted:#8b9a95;
+    --accent:#7fe3b0;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    color:var(--text);
+    background:
+      radial-gradient(1100px 560px at 50% -12%, rgba(127,227,176,.075), transparent 62%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:64px 28px 56px}
+
+  header{max-width:760px}
+  .eyebrow{
+    display:flex;align-items:center;gap:10px;
+    font:600 11px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--accent);
+  }
+  .mark{width:10px;height:10px;background:var(--accent);border-radius:2px;transform:rotate(45deg);box-shadow:0 0 14px rgba(127,227,176,.55)}
+  h1{
+    margin:18px 0 0;
+    font-size:clamp(34px,5.4vw,58px);
+    line-height:1.02;
+    letter-spacing:-.035em;
+    font-weight:650;
+  }
+  .lede{margin:16px 0 0;max-width:620px;font-size:16.5px;line-height:1.6;color:var(--muted)}
+  .meta{
+    display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;
+    font:11px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#6f7d78;
+  }
+
+  .grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:22px;margin-top:46px;
+  }
+  .card{
+    display:flex;flex-direction:column;overflow:hidden;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    text-decoration:none;
+    transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+  }
+  .card:hover,.card:focus-visible{
+    transform:translateY(-3px);
+    border-color:#33443e;
+    box-shadow:0 18px 44px rgba(0,0,0,.45);
+  }
+  .card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .shot{display:block;aspect-ratio:16/10;overflow:hidden;background:#0a0d0e;border-bottom:1px solid var(--line)}
+  .shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+  .card:hover .shot img{transform:scale(1.035)}
+  .body{display:block;padding:16px 18px 18px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+  .num{font:600 10px/1 var(--mono);letter-spacing:.2em;color:#5f6f69}
+  .tag{
+    font:500 9.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+    color:var(--accent);border:1px solid #24413a;background:#0f1a16;border-radius:999px;padding:5px 8px;
+  }
+  .name{display:block;font-size:19px;font-weight:620;letter-spacing:-.01em}
+  .desc{display:block;margin-top:7px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+
+  footer{
+    margin-top:46px;padding-top:24px;border-top:1px solid var(--line);
+    display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:14px 28px;
+    font-size:13px;line-height:1.6;color:#6f7d78;
+  }
+  footer p{margin:0;max-width:680px}
+  footer a{color:var(--muted);text-decoration:none;border-bottom:1px solid #2a3330}
+  footer a:hover{color:var(--accent);border-color:var(--accent)}
+
+  @media (max-width:560px){
+    .wrap{padding:44px 18px 40px}
+    .grid{gap:16px;margin-top:32px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><span class="mark" aria-hidden="true"></span>Moss AI Studio / Lab</div>
+    <h1>Local AI Demos</h1>
+    <p class="lede">Five single-file browser demos, one prompt each, built with Qwen4-35B-A3B on a local RTX 3060 12 GB.</p>
+    <div class="meta">
+      <span>5 demos</span>
+      <span>Single-file HTML</span>
+      <span>No build step</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <a class="card" href="aether-terrarium/" aria-label="Open Aether Terrarium">
+      <span class="shot"><img src="screenshots/aether-terrarium.png" alt="A glass biosphere holding a small island, circled by thin gold orbits." loading="eager"></span>
+      <span class="body">
+        <span class="top"><span class="num">01</span><span class="tag">Three.js</span></span>
+        <span class="name">Aether Terrarium</span>
+        <span class="desc">A suspended glass biosphere with mouse wind, cloudbursts, three moods, and procedural sound.</span>
+      </span>
+    </a>
+
+    <a class="card" href="biolumi-lichen/" aria-label="Open Bioluminescent Lichen">
+      <span class="shot"><img src="screenshots/biolumi-lichen.png" alt="A glowing lichen branch over dark pond water at night, lit by green spores." loading="lazy"></span>
+      <span class="body">
+        <span class="top"><span class="num">02</span><span class="tag">Three.js</span></span>
+        <span class="name">Bioluminescent Lichen</span>
+        <span class="desc">A nocturnal bloom over water. Click the pond, switch themes, and move between cameras.</span>
+      </span>
+    </a>
+
+    <a class="card" href="frost-on-glass/" aria-label="Open Frost on Glass">
+      <span class="shot"><img src="screenshots/frost-on-glass.png" alt="A frosted four-pane window at night with ice dendrites and a warm room glow." loading="lazy"></span>
+      <span class="body">
+        <span class="top"><span class="num">03</span><span class="tag">WebGL2</span></span>
+        <span class="name">Frost on Glass</span>
+        <span class="desc">A winter window you can breathe on. Ice dendrites, meltwater, three scenes, and a temperature slider.</span>
+      </span>
+    </a>
+
+    <a class="card" href="kintsugi-fracture/" aria-label="Open Kintsugi Fracture">
+      <span class="shot"><img src="screenshots/kintsugi-fracture.png" alt="A dark celadon bowl on a lit pedestal, with fine gold seams across the glaze." loading="lazy"></span>
+      <span class="body">
+        <span class="top"><span class="num">04</span><span class="tag">Three.js</span></span>
+        <span class="name">Kintsugi Fracture</span>
+        <span class="desc">Crack a celadon bowl and watch gold trace the seams. Three vessels, three glazes, and seam separation.</span>
+      </span>
+    </a>
+
+    <a class="card" href="nightline-84/" aria-label="Open NIGHTLINE 84">
+      <span class="shot"><img src="screenshots/nightline-84.png" alt="A neon highway at sunset with a small car, a setting sun, and a synthwave skyline." loading="lazy"></span>
+      <span class="body">
+        <span class="top"><span class="num">05</span><span class="tag">Three.js</span></span>
+        <span class="name">NIGHTLINE // 84</span>
+        <span class="desc">A synthwave highway racer. Near-miss combos charge your boost, with three cameras and touch controls.</span>
+      </span>
+    </a>
+  </main>
+
+  <footer>
+    <p>All five demos load Three.js 0.170.0 from unpkg.com, so they need a connection.</p>
+    <p><a href="README.md">README</a> &middot; <a href="LICENSE">MIT License</a></p>
+  </footer>
+</div>
+</body>
+</html>

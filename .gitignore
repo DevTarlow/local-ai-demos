@@ -1,0 +1,14 @@
+# Local agent skills and workspace config
+.agents/
+
+# Local browser and verification artifacts
+.verify/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.vscode/
+.idea/

@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Kintsugi Fracture — Moss AI Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230c1210' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M8 20 L14 12 L18 17 L24 9' stroke='%23e9c46a' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --glass: rgba(8,13,11,0.68);
+    --hairline: #1e3329;
+    --ink: #b9cfc2;
+    --ink-dim: #5f7a6c;
+    --gold: #e9c46a;
+    --gold-deep: #d4af37;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    overflow:hidden; overscroll-behavior:none;
+    background:#070a09; color:var(--ink);
+    font-family: ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    user-select:none; -webkit-user-select:none;
+  }
+  canvas{ display:block; }
+
+  .panel{
+    position:fixed; z-index:10;
+    background:var(--glass);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    backdrop-filter: blur(14px) saturate(1.25);
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    box-shadow: 0 6px 28px rgba(0,0,0,0.45);
+    transition: opacity .45s ease;
+  }
+  body.nohud .panel, body.nohud #prompt, body.nohud #toast{ opacity:0; pointer-events:none; }
+
+  /* ── top-left title ─────────────────────────── */
+  #tl{ top:14px; left:14px; padding:12px 16px 11px; }
+  #title{ font-size:13px; letter-spacing:0.30em; color:#e8e3d5; font-weight:600; }
+  #subtitle{ margin-top:5px; font-size:8.5px; letter-spacing:0.22em; color:var(--ink-dim); }
+
+  /* ── top-right status / camera / toggles ────── */
+  #tr{ top:14px; right:14px; padding:11px 13px; display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  #counter{
+    font-size:11.5px; letter-spacing:0.14em; color:#d8c9a0;
+    font-variant-numeric: tabular-nums; text-align:right;
+  }
+  #counter .dim{ color:var(--ink-dim); }
+  .row{ display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+
+  button{
+    appearance:none; border:1px solid var(--hairline); border-radius:999px;
+    background:transparent; color:var(--ink);
+    font:inherit; font-size:9.5px; letter-spacing:0.10em;
+    padding:5px 10px; cursor:pointer;
+    transition: border-color .2s, color .2s, background .2s, box-shadow .2s;
+    white-space:nowrap;
+  }
+  button:hover{ border-color:#35544a; color:#dcefe4; }
+  button:focus-visible{ outline:1px solid var(--gold-deep); outline-offset:1px; }
+  button.on{
+    border-color:#8a6d2f; color:var(--gold);
+    background:rgba(212,175,55,0.08);
+    box-shadow: inset 0 0 10px rgba(212,175,55,0.10), 0 0 10px rgba(212,175,55,0.10);
+  }
+  button .key{ color:var(--ink-dim); }
+  button.on .key{ color:#a8934f; }
+
+  /* ── bottom control bar ─────────────────────── */
+  #bottom{
+    bottom:14px; left:50%; transform:translateX(-50%);
+    padding:10px 14px;
+    display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; justify-content:center;
+    max-width:calc(100vw - 20px);
+  }
+  .grp{ display:flex; align-items:center; gap:6px; }
+  .lbl{ font-size:8px; letter-spacing:0.22em; color:var(--ink-dim); margin-right:2px; }
+  .vsep{ width:1px; height:22px; background:var(--hairline); }
+
+  input[type=range]{
+    appearance:none; -webkit-appearance:none; width:110px; height:2px;
+    background:#244034; border-radius:2px; outline:none; cursor:pointer;
+    accent-color:var(--gold-deep);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:11px; height:11px; border-radius:50%;
+    background:var(--gold); border:1px solid #6b5a2a; box-shadow:0 0 8px rgba(212,175,55,.5);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:11px; height:11px; border-radius:50%;
+    background:var(--gold); border:1px solid #6b5a2a;
+  }
+  #sepVal{ font-size:9.5px; color:#d8c9a0; width:34px; text-align:right; font-variant-numeric:tabular-nums; }
+
+  /* ── teaser prompt + toast ──────────────────── */
+  #prompt{
+    position:fixed; z-index:9; bottom:104px; left:50%; transform:translateX(-50%);
+    font-size:9.5px; letter-spacing:0.42em; color:#7d968a; text-align:center;
+    text-shadow:0 0 14px rgba(0,0,0,.8);
+    transition:opacity 1.4s ease; pointer-events:none; white-space:nowrap;
+  }
+  #prompt::before{
+    content:""; display:block; width:56px; height:1px; margin:0 auto 10px;
+    background:linear-gradient(90deg, transparent, #6d8a7c, transparent);
+  }
+  #prompt.gone{ opacity:0; }
+  #toast{
+    position:fixed; z-index:11; top:74px; left:50%; transform:translateX(-50%);
+    background:var(--glass); border:1px solid var(--hairline); border-radius:999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    padding:6px 16px; font-size:9.5px; letter-spacing:0.18em; color:#d8c9a0;
+    opacity:0; transition:opacity .35s ease; pointer-events:none; white-space:nowrap;
+  }
+  #toast.show{ opacity:1; }
+
+  #err{
+    position:fixed; inset:0; z-index:50; display:none;
+    align-items:center; justify-content:center; text-align:center;
+    font-size:12px; letter-spacing:0.1em; color:#c98a6a; padding:30px; line-height:1.8;
+  }
+
+  /* ── responsive ─────────────────────────────── */
+  @media (max-width: 900px){
+    #tl{ padding:9px 12px 8px; top:10px; left:10px; }
+    #title{ font-size:11px; letter-spacing:0.22em; }
+    #subtitle{ font-size:7.5px; }
+    #tr{ padding:8px 10px; top:10px; right:10px; gap:6px; }
+    #counter{ font-size:10px; }
+    button{ font-size:8.5px; padding:4px 8px; }
+    #bottom{ bottom:10px; padding:8px 10px; gap:6px 10px; border-radius:12px; }
+    .lbl{ display:none; }
+    .vsep{ display:none; }
+    input[type=range]{ width:76px; }
+    #prompt{ bottom:150px; font-size:8px; letter-spacing:0.3em; }
+  }
+  @media (max-width: 560px){
+    #tr .row.opt{ display:none; }
+    #prompt{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="tl" class="panel">
+  <div id="title">KINTSUGI FRACTURE</div>
+  <div id="subtitle">MOSS AI STUDIO · CERAMIC &amp; MOLTEN GOLD LAB</div>
+</div>
+
+<div id="tr" class="panel">
+  <div id="counter"><span id="cMended">0</span><span class="dim">/</span><span id="cTotal">0</span> <span class="dim">MENDED</span></div>
+  <div class="row">
+    <button id="cam0" title="Studio hero view">1 <span class="key">HERO</span></button>
+    <button id="cam1" title="Seam macro view">2 <span class="key">SEAM</span></button>
+    <button id="cam2" title="Top rim view">3 <span class="key">RIM</span></button>
+  </div>
+  <div class="row opt">
+    <button id="btnOrbit">O <span class="key">ORBIT</span></button>
+    <button id="btnSound">S <span class="key">SOUND</span></button>
+    <button id="btnHide">H <span class="key">UI</span></button>
+  </div>
+</div>
+
+<div id="bottom" class="panel">
+  <div class="grp">
+    <span class="lbl">VESSEL</span>
+    <button data-vessel="chawan" class="on">CHAWAN</button>
+    <button data-vessel="tsubo">TSUBO</button>
+    <button data-vessel="tokkuri">TOKKURI</button>
+  </div>
+  <div class="vsep"></div>
+  <div class="grp">
+    <span class="lbl">GLAZE</span>
+    <button data-glaze="celadon" class="on">CELADON</button>
+    <button data-glaze="tenmoku">TENMOKU</button>
+    <button data-glaze="raku">RAKU</button>
+  </div>
+  <div class="vsep"></div>
+  <div class="grp">
+    <button id="btnMode" class="on">FRACTURE</button>
+    <button id="btnMendAll">MEND ALL <span class="key">␣</span></button>
+    <button id="btnShatter">SHATTER <span class="key">X</span></button>
+    <button id="btnFresh">FRESH <span class="key">R</span></button>
+  </div>
+  <div class="vsep"></div>
+  <div class="grp">
+    <span class="lbl">SEPARATION</span>
+    <input id="sep" type="range" min="0" max="100" value="0" step="1">
+    <span id="sepVal">0%</span>
+  </div>
+</div>
+
+<div id="prompt">CLICK THE VESSEL TO FRACTURE THE GLAZE</div>
+<div id="toast"></div>
+<div id="err"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ═══════════════════════════ utils ═══════════════════════════ */
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(ix, iy){
+  let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  n ^= n >>> 16;
+  return (n >>> 0) / 4294967296;
+}
+function vnoise2(x, y){
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+/* ═══════════════════════════ renderer / scene ═══════════════════════════ */
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  const err = document.getElementById('err');
+  err.style.display = 'flex';
+  err.textContent = 'WebGL is unavailable in this browser — the kintsugi lab cannot light its kiln.';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(0x070a09, 1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070a09);
+scene.fog = new THREE.Fog(0x070a09, 9, 30);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 80);
+camera.position.set(2.65, 1.85, 3.0);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.72, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 0.8;
+controls.maxDistance = 10;
+controls.maxPolarAngle = Math.PI * 0.49;   // never dip under the floor
+controls.minPolarAngle = 0.04;
+controls.autoRotateSpeed = 0.7;
+
+/* ═══════════════════════════ procedural textures ═══════════════════════════ */
+
+function canvasOf(w, h){
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return [c, c.getContext('2d')];
+}
+
+// glaze detail: wheel-throwing rings + mineral speckles + micro-crackle crazing
+function makeGlazeTextures(){
+  const S = 1024, rng = mulberry32(1379);
+  const [cc, cx] = canvasOf(S, S);
+  const [bc, bx] = canvasOf(S, S);
+  const [rc, rx] = canvasOf(S, S);
+
+  cx.fillStyle = '#f4f4f2'; cx.fillRect(0, 0, S, S);
+  bx.fillStyle = '#808080'; bx.fillRect(0, 0, S, S);
+  rx.fillStyle = '#c8c8c8'; rx.fillRect(0, 0, S, S);
+
+  // broad throwing undulation (soft horizontal bands)
+  for (let i = 0; i < 26; i++){
+    const y = rng() * S, h = 14 + rng() * 60, a = 0.028 + rng() * 0.03;
+    cx.fillStyle = `rgba(${rng() > 0.5 ? '255,255,255' : '190,195,188'},${a})`;
+    cx.fillRect(0, y, S, h);
+  }
+  // fine wheel rings (constant-v lines -> concentric rings on the vessel)
+  for (let y = 0; y < S; y += 3){
+    const a = 0.020 + 0.020 * Math.abs(Math.sin(y * 0.21)) * rng();
+    cx.fillStyle = `rgba(140,146,140,${a})`;
+    cx.fillRect(0, y, S, 1);
+    bx.fillStyle = `rgba(${rng() > 0.5 ? '112,112,112' : '146,146,146'},0.16)`;
+    bx.fillRect(0, y, S, 1);
+  }
+  // mineral speckles (tenmoku oil-spot reads from these)
+  for (let i = 0; i < 1500; i++){
+    const x = rng() * S, y = rng() * S, r = 0.4 + rng() * (rng() > 0.92 ? 2.6 : 1.1);
+    const dark = rng() > 0.42;
+    cx.fillStyle = dark ? `rgba(96,100,94,${0.16 + rng() * 0.3})` : `rgba(255,255,255,${0.2 + rng() * 0.3})`;
+    cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill();
+    bx.fillStyle = dark ? 'rgba(58,58,58,0.5)' : 'rgba(190,190,190,0.4)';
+    bx.beginPath(); bx.arc(x, y, r, 0, TAU); bx.fill();
+    rx.fillStyle = dark ? 'rgba(120,120,120,0.5)' : 'rgba(230,230,230,0.35)';
+    rx.beginPath(); rx.arc(x, y, r, 0, TAU); rx.fill();
+  }
+  // micro-crackle crazing
+  function crackLine(ctx, x, y, ang, len, w, col){
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    const steps = 4 + (len / 14) | 0;
+    for (let s = 0; s < steps; s++){
+      ang += (rng() - 0.5) * 1.1;
+      x += Math.cos(ang) * 13; y += Math.sin(ang) * 13;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 110; i++){
+    const x = rng() * S, y = rng() * S, ang = rng() * TAU, len = 30 + rng() * 130;
+    crackLine(cx, x, y, ang, len, 0.8, 'rgba(105,110,104,0.34)');
+    crackLine(bx, x, y, ang, len, 1.2, 'rgba(52,52,52,0.55)');
+    crackLine(rx, x, y, ang, len, 1.0, 'rgba(105,105,105,0.4)');
+    if (rng() > 0.6){ // occasional branch
+      crackLine(cx, x + Math.cos(ang) * len * 0.5, y + Math.sin(ang) * len * 0.5, ang + 0.9, len * 0.4, 0.7, 'rgba(105,110,104,0.28)');
+    }
+  }
+  const mk = (cv, srgb) => {
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { color: mk(cc, true), bump: mk(bc, false), rough: mk(rc, false) };
+}
+
+// raw stoneware grain
+function makeClayTexture(){
+  const S = 512, rng = mulberry32(9041);
+  const [c, x] = canvasOf(S, S);
+  x.fillStyle = '#cfcfcf'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++){
+    const px = rng() * S, py = rng() * S, v = 140 + rng() * 90 | 0;
+    x.fillStyle = `rgba(${v},${v},${v},${0.25 + rng() * 0.4})`;
+    x.fillRect(px, py, 1 + (rng() * 2 | 0), 1);
+  }
+  for (let i = 0; i < 260; i++){ // grog pits
+    const px = rng() * S, py = rng() * S, r = 0.6 + rng() * 1.8;
+    x.fillStyle = `rgba(70,66,60,${0.3 + rng() * 0.35})`;
+    x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+// soft radial floor sheen
+function makeFloorTexture(){
+  const S = 512;
+  const [c, x] = canvasOf(S, S);
+  const g = x.createRadialGradient(S / 2, S / 2, 20, S / 2, S / 2, S / 2);
+  g.addColorStop(0, '#161d19');
+  g.addColorStop(0.45, '#0d1210');
+  g.addColorStop(1, '#070a09');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// equirect studio softbox environment -> PMREM
+function makeEnvironment(){
+  const [c, x] = canvasOf(1024, 512);
+  const g = x.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#18231e');
+  g.addColorStop(0.55, '#0a0f0d');
+  g.addColorStop(1, '#040605');
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+  const box = (px, py, w, h, col, blur) => {
+    x.filter = `blur(${blur}px)`;
+    x.fillStyle = col;
+    x.beginPath();
+    const r = Math.min(w, h) * 0.24;
+    x.roundRect(px, py, w, h, r);
+    x.fill();
+    x.filter = 'none';
+  };
+  box(150, 55, 280, 160, 'rgba(255,244,222,0.95)', 26);   // warm key softbox
+  box(660, 110, 260, 150, 'rgba(212,230,255,0.50)', 30);  // cool fill
+  box(280, 4, 500, 30, 'rgba(255,255,255,0.72)', 18);     // overhead strip
+  box(20, 240, 70, 180, 'rgba(160,255,220,0.16)', 24);    // jade rim
+  x.filter = 'blur(40px)';
+  x.fillStyle = 'rgba(122,92,52,0.26)';
+  x.beginPath(); x.ellipse(512, 478, 320, 62, 0, 0, TAU); x.fill(); // warm bounce
+  x.filter = 'none';
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt = pmrem.fromEquirectangular(tex);
+  tex.dispose(); pmrem.dispose();
+  return rt.texture;
+}
+
+const glazeTex = makeGlazeTextures();
+const clayTex = makeClayTexture();
+scene.environment = makeEnvironment();
+scene.environmentIntensity = 1.0;
+
+/* ═══════════════════════════ materials & palettes ═══════════════════════════ */
+
+const GLAZES = {
+  celadon:  { glaze: 0x2a5243, rough: 0.20, cc: 0.70, ccr: 0.18, clay: 0x77543e, gold: 0xffc94d },
+  tenmoku:  { glaze: 0x191411, rough: 0.10, cc: 0.95, ccr: 0.06, clay: 0x6d4c39, gold: 0xe89a2b },
+  raku:     { glaze: 0x262624, rough: 0.78, cc: 0.12, ccr: 0.55, clay: 0x5a4534, gold: 0xe3cf9e },
+};
+
+const glazeMat = new THREE.MeshPhysicalMaterial({
+  color: GLAZES.celadon.glaze,
+  roughness: GLAZES.celadon.rough,
+  metalness: 0,
+  clearcoat: GLAZES.celadon.cc,
+  clearcoatRoughness: GLAZES.celadon.ccr,
+  map: glazeTex.color,
+  bumpMap: glazeTex.bump,
+  bumpScale: 0.4,
+  roughnessMap: glazeTex.rough,
+  envMapIntensity: 1.05,
+});
+const clayMat = new THREE.MeshStandardMaterial({
+  color: GLAZES.celadon.clay,
+  roughness: 0.95, metalness: 0,
+  map: clayTex, bumpMap: clayTex, bumpScale: 0.8,
+  envMapIntensity: 0.5,
+});
+const shardMats = [glazeMat, glazeMat, clayMat];
+
+const glazeTween = {
+  glaze: new THREE.Color(GLAZES.celadon.glaze),
+  clay: new THREE.Color(GLAZES.celadon.clay),
+  gold: new THREE.Color(GLAZES.celadon.gold),
+  rough: GLAZES.celadon.rough, cc: GLAZES.celadon.cc, ccr: GLAZES.celadon.ccr,
+};
+function setGlaze(name){
+  const p = GLAZES[name];
+  glazeTween.glaze.setHex(p.glaze);
+  glazeTween.clay.setHex(p.clay);
+  glazeTween.gold.setHex(p.gold);
+  glazeTween.rough = p.rough; glazeTween.cc = p.cc; glazeTween.ccr = p.ccr;
+}
+
+/* shared shader uniforms for every gold seam */
+const U = {
+  uTime:     { value: 0 },
+  uFront:    { value: -1 },                       // mend wave front (0 → ~1.45)
+  uHoverPos: { value: new THREE.Vector3() },
+  uHoverOn:  { value: 0 },
+  uGold:     { value: new THREE.Color(GLAZES.celadon.gold) },
+};
+
+function makeSeamMaterial(){
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, metalness: 1.0, roughness: 0.3, envMapIntensity: 1.35,
+  });
+  const uni = { uBroken: { value: 0 }, uMended: { value: 0 } };
+  mat.userData.uni = uni;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFront = U.uFront;
+    sh.uniforms.uTime = U.uTime;
+    sh.uniforms.uHoverPos = U.uHoverPos;
+    sh.uniforms.uHoverOn = U.uHoverOn;
+    sh.uniforms.uGold = U.uGold;
+    sh.uniforms.uBroken = uni.uBroken;
+    sh.uniforms.uMended = uni.uMended;
+
+    sh.vertexShader =
+      'attribute float aWave;\nattribute float aProgress;\nvarying float vWave;\nvarying float vProg;\nvarying vec3 vWPos;\nvarying vec2 vSeamUv;\n'
+      + sh.vertexShader
+        .replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n\tvWave = aWave;\n\tvProg = aProgress;\n\tvSeamUv = uv;')
+        .replace('#include <project_vertex>',
+          '#include <project_vertex>\n\tvWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+
+    sh.fragmentShader =
+      'uniform float uFront;\nuniform float uTime;\nuniform vec3 uHoverPos;\nuniform float uHoverOn;\nuniform vec3 uGold;\n' +
+      'uniform float uBroken;\nuniform float uMended;\n' +
+      'varying float vWave;\nvarying float vProg;\nvarying vec3 vWPos;\nvarying vec2 vSeamUv;\n' +
+      'float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n'
+      + sh.fragmentShader
+        .replace('void main() {',
+          'void main() {\n' +
+          '\tif ( uMended < 0.5 && uBroken < 0.5 ) discard;\n' +
+          '\tif ( uMended < 0.5 && uFront < vWave - 0.02 ) discard;')
+        .replace('#include <color_fragment>',
+          '#include <color_fragment>\n' +
+          '\tfloat kf = uMended > 0.5 ? 1.0 : clamp( ( uFront - vWave ) / 0.35, 0.0, 1.0 );\n' +
+          '\tvec3 crackCol = vec3( 0.05, 0.038, 0.03 );\n' +
+          '\tvec3 moltenCol = mix( vec3( 1.0, 0.965, 0.82 ), vec3( 1.0, 0.616, 0.18 ), smoothstep( 0.0, 0.5, kf ) );\n' +
+          '\tmoltenCol = mix( moltenCol, uGold, smoothstep( 0.45, 1.0, kf ) );\n' +
+          '\tdiffuseColor.rgb = mix( crackCol, moltenCol, smoothstep( 0.02, 0.3, kf ) );')
+        .replace('#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\n' +
+          '\tfloat hammer = h21( floor( vSeamUv * vec2( 120.0, 28.0 ) ) );\n' +
+          '\tfloat emberHeat = uHoverOn * exp( - dot( vWPos - uHoverPos, vWPos - uHoverPos ) * 12.0 );\n' +
+          '\troughnessFactor = mix( 0.62, 0.18 + 0.2 * hammer, kf );\n' +
+          '\troughnessFactor -= emberHeat * 0.12;')
+        .replace('#include <metalnessmap_fragment>',
+          '#include <metalnessmap_fragment>\n' +
+          '\tmetalnessFactor = 1.0;')
+        .replace('#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n' +
+          '\tfloat tipAmt = exp( - kf * 6.5 ) * smoothstep( 0.0, 0.06, kf );\n' +
+          '\tfloat flowAmt = 0.85 + 0.3 * sin( vProg * 34.0 - uTime * 7.0 + sin( vProg * 11.0 ) * 2.0 );\n' +
+          '\ttotalEmissiveRadiance += moltenCol * ( 1.0 - kf ) * flowAmt * 2.6;\n' +
+          '\ttotalEmissiveRadiance += vec3( 1.0, 0.93, 0.72 ) * tipAmt * 3.2;\n' +
+          '\ttotalEmissiveRadiance += vec3( 1.0, 0.42, 0.10 ) * emberHeat * kf * 1.7;\n' +
+          '\ttotalEmissiveRadiance += uGold * 0.035 * kf;');
+  };
+  return mat;
+}
+
+/* ═══════════════════════════ studio: floor, plinth, lights ═══════════════════════════ */
+
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(28, 72),
+  new THREE.MeshStandardMaterial({
+    map: makeFloorTexture(), roughness: 0.32, metalness: 0.5, envMapIntensity: 0.6,
+  })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const plinthMat = new THREE.MeshStandardMaterial({
+  color: 0x101211, roughness: 0.55, metalness: 0.12,
+  bumpMap: clayTex, bumpScale: 0.22, envMapIntensity: 0.55,
+});
+const plinthTopMat = new THREE.MeshStandardMaterial({
+  color: 0x0b0d0c, roughness: 0.35, metalness: 0.2,
+  bumpMap: clayTex, bumpScale: 0.12, envMapIntensity: 0.8,
+});
+const plinth = new THREE.Group();
+const plinthBody = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.52, 0.30, 96), plinthMat);
+plinthBody.position.y = 0.15;
+const plinthTop = new THREE.Mesh(new THREE.CylinderGeometry(1.30, 1.34, 0.065, 96), plinthTopMat);
+plinthTop.position.y = 0.3325;
+plinthBody.castShadow = plinthBody.receiveShadow = true;
+plinthTop.castShadow = plinthTop.receiveShadow = true;
+plinth.add(plinthBody, plinthTop);
+const plinthRingMat = new THREE.MeshStandardMaterial({
+  color: GLAZES.celadon.gold, metalness: 1, roughness: 0.3, envMapIntensity: 1.2,
+});
+const plinthRing = new THREE.Mesh(new THREE.TorusGeometry(1.415, 0.006, 8, 128), plinthRingMat);
+plinthRing.rotation.x = Math.PI / 2;
+plinthRing.position.y = 0.302;
+plinth.add(plinthRing);
+scene.add(plinth);
+
+const keyLight = new THREE.DirectionalLight(0xfff2e0, 2.6);
+keyLight.position.set(3.5, 5.5, 2.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -3.5; keyLight.shadow.camera.right = 3.5;
+keyLight.shadow.camera.top = 3.5; keyLight.shadow.camera.bottom = -3.5;
+keyLight.shadow.camera.near = 0.5; keyLight.shadow.camera.far = 14;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.03;
+scene.add(keyLight, keyLight.target);
+keyLight.target.position.set(0, 0.6, 0);
+
+const rimLight = new THREE.DirectionalLight(0x9fd8c8, 0.85);
+rimLight.position.set(-4, 2.2, -3);
+scene.add(rimLight);
+
+/* ═══════════════════════════ vessel definitions ═══════════════════════════ */
+
+const VESSELS = {
+  chawan: {
+    H: 0.82, R: 1.0, nU: 5, nV: 5,
+    pts: [
+      [0.00, 0.055], [0.09, 0.048], [0.20, 0.022], [0.28, 0.004], [0.33, 0.000],
+      [0.40, 0.004], [0.445, 0.032], [0.43, 0.09], [0.48, 0.14], [0.62, 0.25],
+      [0.80, 0.44], [0.94, 0.64], [1.00, 0.78], [1.005, 0.82],
+    ],
+  },
+  tsubo: {
+    H: 1.15, R: 0.88, nU: 6, nV: 4,
+    pts: [
+      [0.00, 0.05], [0.15, 0.00], [0.38, 0.005], [0.60, 0.09], [0.78, 0.28],
+      [0.88, 0.52], [0.87, 0.74], [0.76, 0.92], [0.58, 1.04], [0.42, 1.10],
+      [0.36, 1.13], [0.35, 1.15],
+    ],
+  },
+  tokkuri: {
+    H: 1.35, R: 0.62, nU: 6, nV: 4,
+    pts: [
+      [0.00, 0.04], [0.13, 0.00], [0.32, 0.015], [0.48, 0.10], [0.58, 0.26],
+      [0.62, 0.44], [0.57, 0.64], [0.44, 0.84], [0.30, 1.00], [0.22, 1.14],
+      [0.20, 1.26], [0.24, 1.35],
+    ],
+  },
+};
+
+const PLINTH_TOP_Y = 0.365;
+
+/* ═══════════════════════════ vessel construction ═══════════════════════════ */
+
+let vesselGroup = null;
+let vessel = null;          // { type, dims, shards, seams, maxWaveLen, origin }
+let shardMeshes = [];
+let VSEED = 3.7;
+
+function makeProfile(pts){
+  const curve = new THREE.CatmullRomCurve3(
+    pts.map(p => new THREE.Vector3(p[0], p[1], 0)), false, 'centripetal', 0.5
+  );
+  const N = 480;
+  const spaced = curve.getSpacedPoints(N - 1);
+  const rA = new Float32Array(N), yA = new Float32Array(N);
+  for (let i = 0; i < N; i++){ rA[i] = spaced[i].x; yA[i] = spaced[i].y; }
+  return {
+    N, rA, yA,
+    pLen: curve.getLength(),
+    rMean: rA.reduce((s, v) => s + v, 0) / N,
+    at(u){
+      const f = clamp(u, 0, 1) * (N - 1);
+      const i0 = Math.floor(f), i1 = Math.min(N - 1, i0 + 1), a = f - i0;
+      const r = rA[i0] + (rA[i1] - rA[i0]) * a;
+      const y = yA[i0] + (yA[i1] - yA[i0]) * a;
+      const im = Math.max(0, i0 - 1), ip = Math.min(N - 1, i0 + 1);
+      let dr = rA[ip] - rA[im], dy = yA[ip] - yA[im];
+      const L = Math.hypot(dr, dy) || 1; dr /= L; dy /= L;
+      return { r, y, nr: dy, ny: -dr };   // outward 2D normal of the wall
+    },
+  };
+}
+
+let PROF = null;   // active profile
+
+function surf(th, u){
+  const pr = PROF.at(u);
+  const ct = Math.cos(th), st = Math.sin(th);
+  const p = new THREE.Vector3(pr.r * ct, pr.y, pr.r * st);
+  const n = new THREE.Vector3(pr.nr * ct, pr.ny, pr.nr * st).normalize();
+  // deterministic organic undulation — a pure function of (th,u) so shared borders stay welded
+  const j = (vnoise2(th * 3.7 + VSEED, u * 5.3 + VSEED * 0.73) - 0.5) * 0.7
+          + (vnoise2(th * 11.3 + VSEED * 1.31, u * 8.9 + VSEED * 0.17) - 0.5) * 0.3;
+  p.addScaledVector(n, j * 0.013);
+  return { p, n };
+}
+
+function makeSeeds(nU, nV, rng){
+  const seeds = [];
+  for (let i = 0; i < nU; i++){
+    for (let j = 0; j < nV; j++){
+      const th = ((j + 0.5 + (rng() - 0.5) * 0.75) / nV) * TAU;
+      const u = clamp((i + 0.5 + (rng() - 0.5) * 0.75) / nU, 0.015, 0.985);
+      seeds.push({ th, u });
+    }
+  }
+  return seeds;
+}
+
+function clipHalfPlane(poly, nx, ny, mx, my){
+  // keep points where (p - m)·n <= 0
+  const out = [];
+  const f = p => (p.x - mx) * nx + (p.y - my) * ny;
+  for (let i = 0; i < poly.length; i++){
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const fa = f(a), fb = f(b);
+    if (fa <= 0) out.push(a);
+    if ((fa < 0 && fb > 0) || (fa > 0 && fb < 0)){
+      const t = fa / (fa - fb);
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    }
+  }
+  return out;
+}
+
+function voronoiCells(seeds, cfg, prof){
+  const rM = prof.rMean, pL = prof.pLen;
+  const cells = [];
+  for (let k = 0; k < seeds.length; k++){
+    const s = seeds[k];
+    const sx = s.th * rM, sy = s.u * pL;
+    const hw = (Math.PI / cfg.nV) * 1.7 * rM;
+    const hu = (pL / cfg.nU) * 1.7;
+    let poly = [
+      { x: sx - hw, y: Math.max(0, sy - hu) },
+      { x: sx + hw, y: Math.max(0, sy - hu) },
+      { x: sx + hw, y: Math.min(pL, sy + hu) },
+      { x: sx - hw, y: Math.min(pL, sy + hu) },
+    ];
+    for (const t of seeds){
+      if (t === s) continue;
+      for (let dj = -1; dj <= 1; dj++){
+        const tx = (t.th + dj * TAU) * rM, ty = t.u * pL;
+        poly = clipHalfPlane(poly, tx - sx, ty - sy, (sx + tx) / 2, (sy + ty) / 2);
+        if (poly.length < 3) break;
+      }
+      if (poly.length < 3) break;
+    }
+    cells.push(poly.map(p => ({ th: p.x / rM, u: p.y / pL })));
+  }
+  return cells;
+}
+
+function dist2W(p, s, rM, pL){
+  let best = 1e9;
+  for (let dj = -1; dj <= 1; dj++){
+    const dx = (p.th - (s.th + dj * TAU)) * rM;
+    const dy = (p.u - s.u) * pL;
+    const d = dx * dx + dy * dy;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+// every original polygon edge of cell A that lies on the bisector of (sA, sB)
+function sharedEdges(polyA, sA, sB, rM, pL){
+  const eps = 1e-6;
+  const res = [];
+  for (let i = 0; i < polyA.length; i++){
+    const a = polyA[i], b = polyA[(i + 1) % polyA.length];
+    if (Math.abs(dist2W(a, sA, rM, pL) - dist2W(a, sB, rM, pL)) < eps &&
+        Math.abs(dist2W(b, sA, rM, pL) - dist2W(b, sB, rM, pL)) < eps){
+      res.push([a, b]);
+    }
+  }
+  return res;
+}
+
+// jagged subdivision of one border; offsets are pure functions of the interpolated
+// (th,u) point, so both neighbouring shards derive identical fracture lines
+function densifyEdge(a, b, rM, pL){
+  const len = Math.hypot((b.th - a.th) * rM, (b.u - a.u) * pL);
+  const n = clamp(Math.round(len / 0.085), 2, 9);
+  const onU = (a.u < 1e-5 && b.u < 1e-5) || (a.u > 1 - 1e-5 && b.u > 1 - 1e-5);
+  const pts = [];
+  for (let s = 0; s < n; s++){
+    const t = s / n;
+    let th = a.th + (b.th - a.th) * t;
+    let u = a.u + (b.u - a.u) * t;
+    th += (vnoise2(th * 9.3 + 11.7, u * 11.7 + 3.3) - 0.5) * 0.050
+        + (vnoise2(th * 23.1 + 29.4, u * 17.9 + 15.1) - 0.5) * 0.020;
+    if (!onU){
+      u += (vnoise2(th * 7.7 + 41.2, u * 9.1 + 17.9) - 0.5) * 0.016
+         + (vnoise2(th * 19.3 + 5.7, u * 23.7 + 27.3) - 0.5) * 0.006;
+      u = clamp(u, 1e-5, 1 - 1e-5);
+    }
+    pts.push({ th, u });
+  }
+  return pts;
+}
+
+function polyArea2D(poly, rM, pL){
+  let A = 0;
+  for (let i = 0; i < poly.length; i++){
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    A += (a.th * rM) * (b.u * pL) - (b.th * rM) * (a.u * pL);
+  }
+  return Math.abs(A) / 2;
+}
+
+function buildShardGeometry(ring, thick){
+  // ring: [{p:Vector3, n:Vector3, th, u}] — sequential border points (outer surface)
+  const K = ring.length;
+  const cs = surf(ring[0].th * 0 + ring.reduce((s, v) => s + v.th, 0) / K,
+                  ring.reduce((s, v) => s + v.u, 0) / K);
+  const C = cs.p.clone();
+
+  const pos = [], nor = [], uv = [];
+  const put = (p, n, v) => {
+    pos.push(p.x, p.y, p.z);
+    nor.push(n.x, n.y, n.z);
+    uv.push(v.th / TAU * 3, v.u * 2);
+  };
+  const triSign = (a, b, c, ref) => {
+    const e1 = new THREE.Vector3().subVectors(b, a);
+    const e2 = new THREE.Vector3().subVectors(c, a);
+    return e1.cross(e2).dot(ref) >= 0;
+  };
+
+  // — outer glazed face (fan from surface centroid), winding fixed once —
+  const outerCCW = triSign(C, ring[0].p, ring[1].p, cs.n);
+  const cUv = { th: ring.reduce((s, v) => s + v.th, 0) / K, u: ring.reduce((s, v) => s + v.u, 0) / K };
+  const cP = C.clone();
+  for (let i = 0; i < K; i++){
+    const a = ring[i], b = ring[(i + 1) % K];
+    if (outerCCW){ put(cP, cs.n, cUv); put(a.p, a.n, a); put(b.p, b.n, b); }
+    else         { put(cP, cs.n, cUv); put(b.p, b.n, b); put(a.p, a.n, a); }
+  }
+  const outerVerts = pos.length / 3;
+
+  // — inner glazed face (offset inward, reversed winding) —
+  const ciP = cP.clone().addScaledVector(cs.n, -thick);
+  const ciN = cs.n.clone().negate();
+  for (let i = 0; i < K; i++){
+    const a = ring[i], b = ring[(i + 1) % K];
+    const aIn = a.p.clone().addScaledVector(a.n, -thick);
+    const bIn = b.p.clone().addScaledVector(b.n, -thick);
+    const aN = a.n.clone().negate(), bN = b.n.clone().negate();
+    if (outerCCW){ put(ciP, ciN, cUv); put(bIn, bN, b); put(aIn, aN, a); }
+    else         { put(ciP, ciN, cUv); put(aIn, aN, a); put(bIn, bN, b); }
+  }
+  const innerVerts = pos.length / 3 - outerVerts;
+
+  // — raw stoneware fracture walls (flat shaded, per-triangle outward fix) —
+  const mid = (a, b) => new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+  for (let i = 0; i < K; i++){
+    const a = ring[i], b = ring[(i + 1) % K];
+    const aIn = a.p.clone().addScaledVector(a.n, -thick);
+    const bIn = b.p.clone().addScaledVector(b.n, -thick);
+    const ref = mid(mid(a.p, b.p), mid(aIn, bIn)).sub(C).normalize();
+    const faceN = (p1, p2, p3) => {
+      const n = new THREE.Vector3().subVectors(p2, p1).cross(new THREE.Vector3().subVectors(p3, p1)).normalize();
+      return n;
+    };
+    let t1 = [a.p, b.p, bIn], t2 = [a.p, bIn, aIn];
+    if (faceN(...t1).dot(ref) < 0) t1 = [a.p, bIn, b.p];
+    if (faceN(...t2).dot(ref) < 0) t2 = [a.p, aIn, bIn];
+    const n1 = faceN(...t1), n2 = faceN(...t2);
+    put(t1[0], n1, a); put(t1[1], n1, b); put(t1[2], n1, b);
+    put(t2[0], n2, a); put(t2[1], n2, aIn); put(t2[2], n2, bIn);
+  }
+  const sideVerts = pos.length / 3 - outerVerts - innerVerts;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.addGroup(0, outerVerts, 0);
+  geo.addGroup(outerVerts, innerVerts, 1);
+  geo.addGroup(outerVerts + innerVerts, sideVerts, 2);
+  geo.translate(-C.x, -C.y, -C.z);
+  geo.computeBoundingSphere();
+  return { geo, centroid: C };
+}
+
+function buildVessel(type){
+  disposeVessel();
+  const cfg = VESSELS[type];
+  VSEED = 1.7 + Math.random() * 91.3;
+  PROF = makeProfile(cfg.pts);
+  const rng = mulberry32((Math.random() * 1e9) | 0);
+  const rM = PROF.rMean, pL = PROF.pLen;
+
+  const seeds = makeSeeds(cfg.nU, cfg.nV, rng);
+  const cells = voronoiCells(seeds, cfg, PROF);
+
+  vesselGroup = new THREE.Group();
+  vesselGroup.position.y = PLINTH_TOP_Y;
+  scene.add(vesselGroup);
+
+  const shards = [];
+  const origins = [];
+  const cellToShard = new Array(cells.length).fill(null);
+  const THICK = 0.02;
+
+  cells.forEach((cell, idx) => {
+    if (cell.length < 3) return;
+    // ensure CCW in weighted (th·r, u·pL) space
+    let A = 0;
+    for (let i = 0; i < cell.length; i++){
+      const a = cell[i], b = cell[(i + 1) % cell.length];
+      A += (a.th * rM) * (b.u * pL) - (b.th * rM) * (a.u * pL);
+    }
+    const poly = A < 0 ? cell.slice().reverse() : cell;
+
+    const ring = [];
+    for (let i = 0; i < poly.length; i++){
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const pts = densifyEdge(a, b, rM, pL);
+      for (const v of pts){
+        const s = surf(v.th, v.u);
+        ring.push({ p: s.p, n: s.n, th: v.th, u: v.u });
+      }
+    }
+    const { geo, centroid } = buildShardGeometry(ring, THICK);
+    const mesh = new THREE.Mesh(geo, shardMats);
+    mesh.position.copy(centroid);
+    mesh.castShadow = mesh.receiveShadow = true;
+    vesselGroup.add(mesh);
+
+    const shard = {
+      idx: shards.length, mesh,
+      home: centroid.clone(),
+      state: 'attached',
+      vel: new THREE.Vector3(),
+      angVel: new THREE.Vector3(),
+      drift: new THREE.Vector3(),
+      tgt: new THREE.Vector3(),
+      or: null,
+      ph: rng() * TAU,
+      wave: 0,
+      size: Math.sqrt(polyArea2D(poly, rM, pL)),
+      adj: [], seams: [],
+    };
+    mesh.userData.shard = shard;
+    shards.push(shard);
+    cellToShard[idx] = shard;
+    origins.push(centroid);
+  });
+
+  // wave origin: vessel base centre; normalisation length covers rim + centroids
+  const origin = new THREE.Vector3(0, 0.02, 0);
+  let maxD = Math.hypot(cfg.R, cfg.H - 0.02);
+  for (const c of origins) maxD = Math.max(maxD, c.distanceTo(origin));
+  const maxWaveLen = maxD * 1.02;
+
+  // seams along every shared border (one tube per unique neighbour pair)
+  const seams = [];
+  for (let i = 0; i < cells.length; i++){
+    for (let j = i + 1; j < cells.length; j++){
+      const A = cellToShard[i], B = cellToShard[j];
+      if (!A || !B) continue;
+      const edges = sharedEdges(cells[i], seeds[i], seeds[j], rM, pL);
+      if (!edges.length) continue;
+      // chain collinear fragments into one polyline
+      const key = p => `${Math.round(p.th * 1e6)},${Math.round(p.u * 1e6)}`;
+      let chainEdges = [edges[0]];
+      const used = new Set([0]);
+      let growing = true;
+      while (growing){
+        growing = false;
+        const orient = (e, endKey) =>
+          key(e[0]) === endKey ? e : [e[1], e[0]];   // ensure a → b runs along the chain
+        for (let e = 0; e < edges.length && !used.has(e); e++){
+          const tail = key(chainEdges[chainEdges.length - 1][1]);
+          const head = key(chainEdges[0][0]);
+          if (key(edges[e][0]) === tail || key(edges[e][1]) === tail){
+            chainEdges.push(orient(edges[e], tail)); used.add(e); growing = true; break;
+          }
+          if (key(edges[e][0]) === head || key(edges[e][1]) === head){
+            chainEdges.unshift(orient(edges[e], head).reverse()); used.add(e); growing = true; break;
+          }
+        }
+      }
+      // densify along the chain (matches shard borders exactly)
+      const pts2 = [];
+      for (const [a, b] of chainEdges){
+        const seg = densifyEdge(a, b, rM, pL);
+        pts2.push(...seg);
+      }
+      const lastE = chainEdges[chainEdges.length - 1];
+      pts2.push({ th: lastE[1].th, u: lastE[1].u });
+
+      const pts3 = pts2.map(v => {
+        const s = surf(v.th, v.u);
+        return s.p.clone().addScaledVector(s.n, 0.004);   // raised fillet
+      });
+      const curve = new THREE.CatmullRomCurve3(pts3, false, 'catmullrom', 0.5);
+      const tubular = 42, radial = 6;
+      const geo = new THREE.TubeGeometry(curve, tubular, 0.0115, radial, false);
+
+      const posA = geo.attributes.position;
+      const nV = posA.count;
+      const wave = new Float32Array(nV);
+      const prog = new Float32Array(nV);
+      let wMin = 1e9, wMax = -1e9;
+      const tmp = new THREE.Vector3();
+      for (let vi = 0; vi < nV; vi++){
+        const ringIdx = Math.floor(vi / (radial + 1));
+        prog[vi] = ringIdx / tubular;
+        tmp.fromBufferAttribute(posA, vi);
+        const w = tmp.distanceTo(origin) / maxWaveLen;
+        wave[vi] = w;
+        if (w < wMin) wMin = w;
+        if (w > wMax) wMax = w;
+      }
+      geo.setAttribute('aWave', new THREE.BufferAttribute(wave, 1));
+      geo.setAttribute('aProgress', new THREE.BufferAttribute(prog, 1));
+
+      const mat = makeSeamMaterial();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      vesselGroup.add(mesh);
+
+      const seam = { mesh, mat, uni: mat.userData.uni, i: A.idx, j: B.idx, wMin, wMax, mended: false, broken: false };
+      seams.push(seam);
+      A.seams.push(seam);
+      B.seams.push(seam);
+      A.adj.push(B.idx);
+      B.adj.push(A.idx);
+    }
+  }
+
+  for (const s of shards) s.wave = s.home.distanceTo(origin) / maxWaveLen;
+
+  vessel = { type, dims: cfg, shards, seams, maxWaveLen, origin };
+  shardMeshes = shards.map(s => s.mesh);
+  updateCounter();
+}
+
+function disposeVessel(){
+  if (!vesselGroup) return;
+  vesselGroup.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material && o.material !== shardMats[0] && o.material !== shardMats[1] && o.material !== shardMats[2]){
+      if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+      else o.material.dispose();
+    }
+  });
+  scene.remove(vesselGroup);
+  vesselGroup = null;
+  vessel = null;
+  shardMeshes = [];
+}
+
+/* ═══════════════════════════ particles: dust + gold embers ═══════════════════════════ */
+
+const PMAX = 900;
+const pPos = new Float32Array(PMAX * 3);
+const pVel = new Float32Array(PMAX * 3);
+const pCol = new Float32Array(PMAX * 3);
+const pLife = new Float32Array(PMAX);
+const pMaxL = new Float32Array(PMAX);
+const pSize = new Float32Array(PMAX);
+const pDrag = new Float32Array(PMAX);
+const pGrav = new Float32Array(PMAX);
+let pHead = 0;
+
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('aLife', new THREE.BufferAttribute(new Float32Array(PMAX), 1).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('aColor', new THREE.BufferAttribute(pCol, 3).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1).setUsage(THREE.DynamicDrawUsage));
+
+const pMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `
+    attribute float aLife; attribute float aSize; attribute vec3 aColor;
+    varying float vLife; varying vec3 vColor;
+    void main(){
+      vLife = aLife; vColor = aColor;
+      vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+      gl_PointSize = aSize * ( 3.0 / -mv.z ) * ( 0.35 + 0.65 * aLife );
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying float vLife; varying vec3 vColor;
+    void main(){
+      vec2 d = gl_PointCoord - 0.5;
+      float r = length( d );
+      float a = smoothstep( 0.5, 0.08, r ) * vLife;
+      if ( a < 0.012 ) discard;
+      gl_FragColor = vec4( vColor * ( 0.55 + 0.9 * a ), a );
+    }`,
+});
+const points = new THREE.Points(pGeo, pMat);
+points.frustumCulled = false;
+scene.add(points);
+
+function spawnP(x, y, z, vx, vy, vz, r, g, b, life, size, drag, grav){
+  const i = pHead; pHead = (pHead + 1) % PMAX;
+  pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
+  pVel[i * 3] = vx; pVel[i * 3 + 1] = vy; pVel[i * 3 + 2] = vz;
+  pCol[i * 3] = r; pCol[i * 3 + 1] = g; pCol[i * 3 + 2] = b;
+  pLife[i] = life; pMaxL[i] = life; pSize[i] = size;
+  pDrag[i] = drag; pGrav[i] = grav;
+}
+
+function burstDust(worldPos, count){
+  for (let k = 0; k < count; k++){
+    const a = Math.random() * TAU, b = Math.acos(2 * Math.random() - 1);
+    const sp = 0.22 + Math.random() * 0.65;
+    const vx = Math.sin(b) * Math.cos(a) * sp;
+    const vy = Math.cos(b) * sp * 0.7 + 0.12;
+    const vz = Math.sin(b) * Math.sin(a) * sp;
+    const w = 0.55 + Math.random() * 0.3;
+    spawnP(
+      worldPos.x + (Math.random() - 0.5) * 0.06,
+      worldPos.y + (Math.random() - 0.5) * 0.06,
+      worldPos.z + (Math.random() - 0.5) * 0.06,
+      vx, vy, vz,
+      w, w * 0.97, w * 0.9,
+      1.0 + Math.random() * 1.3,
+      4 + Math.random() * 7,
+      1.7, -0.16
+    );
+  }
+}
+
+function burstEmbers(worldPos, count, spread = 0.05){
+  for (let k = 0; k < count; k++){
+    const warm = Math.random();
+    spawnP(
+      worldPos.x + (Math.random() - 0.5) * spread,
+      worldPos.y + (Math.random() - 0.5) * spread,
+      worldPos.z + (Math.random() - 0.5) * spread,
+      (Math.random() - 0.5) * 0.24,
+      0.16 + Math.random() * 0.4,
+      (Math.random() - 0.5) * 0.24,
+      1.0, 0.62 + warm * 0.28, 0.18 + warm * 0.34,
+      0.7 + Math.random() * 0.9,
+      3 + Math.random() * 5,
+      1.2, 0.5
+    );
+  }
+}
+
+function updateParticles(dt){
+  const lifeAttr = pGeo.attributes.aLife;
+  const posAttr = pGeo.attributes.position;
+  for (let i = 0; i < PMAX; i++){
+    if (pLife[i] <= 0){ lifeAttr.array[i] = 0; continue; }
+    pLife[i] -= dt;
+    const d = Math.exp(-pDrag[i] * dt);
+    pVel[i * 3] *= d; pVel[i * 3 + 1] *= d; pVel[i * 3 + 2] *= d;
+    pVel[i * 3 + 1] += pGrav[i] * dt;
+    pPos[i * 3] += pVel[i * 3] * dt;
+    pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt;
+    pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+    if (pPos[i * 3 + 1] < 0.005){ pPos[i * 3 + 1] = 0.005; pVel[i * 3 + 1] *= -0.25; }
+    lifeAttr.array[i] = Math.max(0, pLife[i] / pMaxL[i]);
+  }
+  posAttr.needsUpdate = true;
+  lifeAttr.needsUpdate = true;
+  pGeo.attributes.aColor.needsUpdate = true;
+  pGeo.attributes.aSize.needsUpdate = true;
+}
+
+/* ═══════════════════════════ procedural audio ═══════════════════════════ */
+
+const Sound = {
+  ctx: null, master: null, on: false, _noise: null, _sizzle: null,
+  ensure(){
+    if (!this.ctx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    return true;
+  },
+  noiseBuffer(){
+    if (!this._noise){
+      const len = Math.floor(this.ctx.sampleRate * 1.2);
+      this._noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this._noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return this._noise;
+  },
+  noise(dur){
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(); src.loop = true;
+    src.start(this.ctx.currentTime, Math.random(), dur + 0.1);
+    src.stop(this.ctx.currentTime + dur + 0.1);
+    return src;
+  },
+  snap(pitch, strength = 1){
+    if (!this.on || !this.ensure()) return;
+    const t = this.ctx.currentTime;
+    // filtered-noise crack
+    const n = this.noise(0.14);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1500 + 1500 * pitch; bp.Q.value = 9;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.42 * strength, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    n.connect(bp); bp.connect(g); g.connect(this.master);
+    // high-Q porcelain ping
+    const o = this.ctx.createOscillator();
+    o.type = 'sine'; o.frequency.value = 1050 + 950 * pitch;
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.16 * strength, t);
+    og.gain.exponentialRampToValueAtTime(0.0008, t + 0.22);
+    o.connect(og); og.connect(this.master);
+    o.start(t); o.stop(t + 0.25);
+    // low thud
+    const n2 = this.noise(0.16);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 160;
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.22 * strength, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    n2.connect(lp); lp.connect(g2); g2.connect(this.master);
+  },
+  chime(step, gain = 0.12){
+    if (!this.on || !this.ensure()) return;
+    const t = this.ctx.currentTime;
+    const penta = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];
+    const f = 392 * penta[((step % 5) + 5) % 5];
+    [[1, 1], [2.756, 0.38], [5.404, 0.16]].forEach(([mul, amp], k) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = f * mul;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain * amp, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0004, t + 2.2 - k * 0.5);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 2.4);
+    });
+  },
+  sizzle(start){
+    if (!this.ensure()) return;
+    if (start){
+      if (!this.on || this._sizzle) return;
+      const t = this.ctx.currentTime;
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuffer();
+      n.loop = true; n.start();
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.5);
+      n.connect(bp); bp.connect(g); g.connect(this.master);
+      this._sizzle = { n, g };
+    } else if (this._sizzle){
+      const t = this.ctx.currentTime;
+      this._sizzle.g.gain.cancelScheduledValues(t);
+      this._sizzle.g.gain.setValueAtTime(Math.max(this._sizzle.g.gain.value, 0.0001), t);
+      this._sizzle.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      this._sizzle.n.stop(t + 0.7);
+      this._sizzle = null;
+    }
+  },
+};
+
+/* ═══════════════════════════ post-processing ═══════════════════════════ */
+
+const composerTarget = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+  type: THREE.HalfFloatType, samples: 4,
+});
+const composer = new EffectComposer(renderer, composerTarget);
+composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.55,   // strength
+  0.4,    // radius
+  0.85    // threshold — only molten fronts, embers, peak glints
+);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ═══════════════════════════ interaction state ═══════════════════════════ */
+
+let mode = 'fracture';
+let sepV = 0;
+let mendActive = false;
+let mendT0 = 0;
+let shatterMode = false;
+let camTween = null;
+let hoverTarget = 0;
+let firstTouch = false;
+
+const clock = new THREE.Clock();
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2(9, 9);
+let pointerActive = false;
+
+const cMended = document.getElementById('cMended');
+const cTotal = document.getElementById('cTotal');
+function updateCounter(){
+  if (!vessel) return;
+  const m = vessel.shards.filter(s => s.state === 'attached').length;
+  cMended.textContent = m;
+  cTotal.textContent = vessel.shards.length;
+}
+
+let toastTimer = 0;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1700);
+}
+
+/* ── fracture ─────────────────────────────────────────────── */
+
+function openSeamsOf(shard){
+  for (const seam of shard.seams){
+    seam.broken = true;
+    seam.mended = false;
+    seam.uni.uBroken.value = 1;
+    seam.uni.uMended.value = 0;
+    seam.mesh.visible = false;
+  }
+}
+
+function clampFloatTarget(tgt){
+  // keep the levitating constellation above the plinth and inside the studio
+  const rad = Math.hypot(tgt.x, tgt.z);
+  if (tgt.y < 0.14 && rad < 1.55) tgt.y = 0.14 + (1.55 - rad) * 0.25;
+  if (rad > 2.35){ tgt.x *= 2.35 / rad; tgt.z *= 2.35 / rad; }
+  tgt.y = Math.min(tgt.y, 2.6);
+  return tgt;
+}
+
+function fractureCluster(seedShard, hitPoint){
+  if (mendActive){ toast('MENDING — GOLD IS FLOWING'); return; }
+  const want = 3 + Math.floor(Math.random() * 4);   // 3–6 connected shards
+  const cluster = [seedShard];
+  const seen = new Set([seedShard.idx]);
+  const queue = [seedShard];
+  while (cluster.length < want && queue.length){
+    const cur = queue.shift();
+    for (const j of cur.adj){
+      if (cluster.length >= want) break;
+      const s = vessel.shards[j];
+      if (!seen.has(j) && s.state === 'attached'){
+        seen.add(j); cluster.push(s); queue.push(s);
+      }
+    }
+  }
+  const impactDir = new THREE.Vector3()
+    .subVectors(hitPoint, new THREE.Vector3(0, vessel.dims.H * 0.45, 0))
+    .normalize();
+  let sizeSum = 0;
+  for (const s of cluster){
+    s.state = 'floating';
+    s.or = null;
+    const radial = new THREE.Vector3(s.home.x, 0, s.home.z);
+    const rl = radial.length();
+    if (rl > 0.05) radial.normalize(); else radial.set(0, 0, 0);
+    const dir = radial.multiplyScalar(0.85)
+      .add(new THREE.Vector3(0, 0.55, 0))
+      .addScaledVector(impactDir, 0.45)
+      .normalize();
+    s.drift.copy(dir).multiplyScalar(0.30 + Math.random() * 0.30);
+    clampFloatTarget(s.tgt.copy(s.home).add(s.drift));
+    s.vel.set(0, 0, 0);
+    s.angVel.set(
+      (Math.random() - 0.5) * 1.4,
+      (Math.random() - 0.5) * 1.4,
+      (Math.random() - 0.5) * 1.4
+    );
+    openSeamsOf(s);
+    sizeSum += s.size;
+  }
+  burstDust(hitPoint, 26 + cluster.length * 9);
+  const pitch = clamp(1.15 - sizeSum / cluster.length / (vessel.dims.R * 0.55), 0, 1);
+  Sound.snap(pitch, 1);
+  updateCounter();
+}
+
+function kickShard(shard, hitPoint){
+  const dir = new THREE.Vector3().subVectors(hitPoint, shard.mesh.position).normalize();
+  shard.vel.addScaledVector(dir, 0.85);
+  shard.angVel.set(
+    shard.angVel.x + (Math.random() - 0.5) * 2,
+    shard.angVel.y + (Math.random() - 0.5) * 2,
+    shard.angVel.z + (Math.random() - 0.5) * 2
+  );
+  burstDust(hitPoint, 8);
+  Sound.snap(0.5 + Math.random() * 0.5, 0.45);
+}
+
+/* ── shatter all ──────────────────────────────────────────── */
+
+function shatterAll(){
+  if (!vessel) return;
+  if (vessel.shards.every(s => s.state === 'floating' && s.or)) return;
+  if (mendActive){ mendActive = false; Sound.sizzle(false); U.uFront.value = -1; }
+  shatterMode = true;
+  for (const s of vessel.shards){
+    if (s.state !== 'floating'){
+      s.state = 'floating';
+      s.vel.multiplyScalar(0.2);
+    }
+    s.or = {
+      r: 1.25 + Math.random() * 0.85,
+      y: 0.85 + Math.random() * 1.30,
+      w: (0.06 + Math.random() * 0.09) * (Math.random() > 0.5 ? 1 : -1),
+      ph: Math.random() * TAU,
+      bob: 0.04 + Math.random() * 0.05,
+    };
+    openSeamsOf(s);
+  }
+  const wp = new THREE.Vector3(0, PLINTH_TOP_Y + vessel.dims.H * 0.5, 0);
+  burstDust(wp, 60);
+  Sound.snap(0.25, 1.2);
+  updateCounter();
+}
+
+/* ── mend ─────────────────────────────────────────────────── */
+
+const MEND_SPEED = 1.4 / 4.6;   // normalized wave units per second (~4.6 s sweep)
+
+function startMend(){
+  if (!vessel) return;
+  if (mendActive) return;
+  const anyOpen = vessel.shards.some(s => s.state !== 'attached');
+  if (!anyOpen){ toast('VESSEL IS ALREADY WHOLE'); return; }
+  mendActive = true;
+  shatterMode = false;
+  mendT0 = clock.elapsedTime;
+  U.uFront.value = 0;
+  Sound.sizzle(true);
+}
+
+function onShardAttached(s, quiet = false){
+  for (const seam of s.seams){
+    const other = vessel.shards[seam.i === s.idx ? seam.j : seam.i];
+    seam.broken = other.state !== 'attached';
+    seam.uni.uBroken.value = seam.broken ? 1 : 0;
+  }
+  if (quiet) return;
+  const wp = vesselGroup.localToWorld(s.home.clone());
+  burstEmbers(wp, 9, 0.08);
+  Sound.chime(s.idx, 0.11);
+  updateCounter();
+}
+
+function updateMend(dt, t){
+  if (!mendActive) return;
+  const front = (t - mendT0) * MEND_SPEED;
+  U.uFront.value = front;
+
+  let emberBudget = 5;
+  for (const seam of vessel.seams){
+    if (!seam.mended && front >= seam.wMax){
+      seam.mended = true;
+      seam.uni.uMended.value = 1;
+    }
+    if (seam.mesh.visible || (seam.broken && front >= seam.wMin - 0.04)){
+      seam.mesh.visible = true;
+      // ember sparks riding the molten front along this seam
+      if (emberBudget > 0 && Math.random() < 0.10){
+        const posAttr = seam.mesh.geometry.attributes.position;
+        const waveAttr = seam.mesh.geometry.attributes.aWave;
+        const vi = (Math.random() * posAttr.count) | 0;
+        if (Math.abs(waveAttr.array[vi] - front) < 0.07){
+          const wp = new THREE.Vector3().fromBufferAttribute(posAttr, vi);
+          vesselGroup.localToWorld(wp);
+          burstEmbers(wp, 1 + (Math.random() * 2 | 0), 0.02);
+          emberBudget--;
+        }
+      }
+    }
+  }
+  for (const s of vessel.shards){
+    if (s.state === 'floating' && front >= s.wave + 0.04){
+      s.state = 'returning';
+      s.vel.multiplyScalar(0.3);
+    }
+  }
+  // safety net: on very slow renderers the damped springs may still be settling —
+  // once the sweep has fully passed, lock any stragglers silently into place
+  if (front >= 2.6){
+    for (const s of vessel.shards){
+      if (s.state !== 'attached'){
+        s.state = 'attached';
+        s.mesh.position.copy(s.home);
+        s.mesh.quaternion.identity();
+        s.vel.set(0, 0, 0);
+        onShardAttached(s, true);
+      }
+    }
+    updateCounter();
+  }
+  if (front >= 1.45 && vessel.shards.every(s => s.state === 'attached')){
+    mendActive = false;
+    Sound.sizzle(false);
+    Sound.chime(0, 0.16);
+    toast('KINTSUGI COMPLETE');
+  }
+}
+
+/* ── fresh vessel / switching ─────────────────────────────── */
+
+function freshVessel(){
+  buildVessel(vessel ? vessel.type : 'chawan');
+  mendActive = false;
+  shatterMode = false;
+  U.uFront.value = -1;
+  Sound.sizzle(false);
+}
+function setVessel(type){
+  buildVessel(type);
+  mendActive = false;
+  shatterMode = false;
+  U.uFront.value = -1;
+  Sound.sizzle(false);
+  toast(`${type.toUpperCase()} — FIRED & GLAZED`);
+}
+
+/* ── camera presets ───────────────────────────────────────── */
+
+function presetTargets(i){
+  const cfg = vessel ? vessel.dims : VESSELS.chawan;
+  if (i === 0) return { pos: new THREE.Vector3(2.65, 1.85, 3.0), tgt: new THREE.Vector3(0, 0.72, 0) };
+  if (i === 1){
+    const tgt = new THREE.Vector3(cfg.R * 0.55, cfg.H * 0.5, cfg.R * 0.55);
+    const pos = tgt.clone().add(new THREE.Vector3(0.62, 0.34, 0.85).normalize().multiplyScalar(1.0));
+    return { pos, tgt };
+  }
+  return { pos: new THREE.Vector3(0.45, cfg.H + 2.0, 0.85), tgt: new THREE.Vector3(0, cfg.H * 0.5, 0) };
+}
+function goPreset(i){
+  const { pos, tgt } = presetTargets(i);
+  camTween = {
+    t0: clock.elapsedTime, dur: 1.35,
+    fp: camera.position.clone(), tp: pos,
+    ft: controls.target.clone(), tt: tgt,
+  };
+}
+controls.addEventListener('start', () => { camTween = null; });
+
+/* ═══════════════════════════ pointer & keys ═══════════════════════════ */
+
+let downX = 0, downY = 0, downT = 0;
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  downX = e.clientX; downY = e.clientY; downT = performance.now();
+  if (!firstTouch){
+    firstTouch = true;
+    document.getElementById('prompt').classList.add('gone');
+  }
+  if (Sound.on) Sound.ensure();
+});
+
+renderer.domElement.addEventListener('pointerup', e => {
+  const dx = e.clientX - downX, dy = e.clientY - downY;
+  if (dx * dx + dy * dy > 36 || performance.now() - downT > 380) return;   // was a drag
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(shardMeshes, false);
+  if (!hits.length) return;
+  const shard = hits[0].object.userData.shard;
+  if (mode === 'fracture'){
+    if (shard.state === 'attached') fractureCluster(shard, hits[0].point);
+    else if (shard.state === 'floating') kickShard(shard, hits[0].point);
+  } else {
+    if (shard.state === 'floating'){
+      shard.state = 'returning';
+      shard.vel.multiplyScalar(0.3);
+    } else if (shard.state === 'attached'){
+      U.uHoverPos.value.copy(hits[0].point);
+      hoverTarget = 1;   // warm the glaze under the cursor
+    }
+  }
+});
+
+renderer.domElement.addEventListener('pointermove', e => {
+  pointerActive = true;
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+});
+renderer.domElement.addEventListener('pointerleave', () => { pointerActive = false; });
+
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === ' '){ e.preventDefault(); startMend(); }
+  else if (k === 'x') shatterAll();
+  else if (k === 'r') freshVessel();
+  else if (k === 'o') toggleOrbit();
+  else if (k === 's') toggleSound();
+  else if (k === 'h') toggleUI();
+  else if (k === '1') goPreset(0);
+  else if (k === '2') goPreset(1);
+  else if (k === '3') goPreset(2);
+});
+
+/* ── HUD wiring ───────────────────────────────────────────── */
+
+function toggleOrbit(){
+  controls.autoRotate = !controls.autoRotate;
+  document.getElementById('btnOrbit').classList.toggle('on', controls.autoRotate);
+  toast(controls.autoRotate ? 'AUTO-ORBIT ON' : 'AUTO-ORBIT OFF');
+}
+function toggleSound(){
+  Sound.on = !Sound.on;
+  if (Sound.on){ Sound.ensure(); Sound.sizzle(mendActive); }
+  else Sound.sizzle(false);
+  document.getElementById('btnSound').classList.toggle('on', Sound.on);
+  toast(Sound.on ? 'SOUND ON' : 'SOUND OFF');
+}
+function toggleUI(){
+  document.body.classList.toggle('nohud');
+  document.getElementById('btnHide').classList.toggle('on', document.body.classList.contains('nohud'));
+}
+function setMode(m){
+  mode = m;
+  const b = document.getElementById('btnMode');
+  b.textContent = m === 'fracture' ? 'FRACTURE' : 'MEND';
+  b.classList.toggle('on', m === 'mend');
+}
+
+const $ = id => document.getElementById(id);
+const blurAfter = fn => e => { fn(e); e.currentTarget.blur(); };
+
+$('btnMode').addEventListener('click', blurAfter(() => setMode(mode === 'fracture' ? 'mend' : 'fracture')));
+$('btnMendAll').addEventListener('click', blurAfter(startMend));
+$('btnShatter').addEventListener('click', blurAfter(shatterAll));
+$('btnFresh').addEventListener('click', blurAfter(freshVessel));
+$('btnOrbit').addEventListener('click', blurAfter(toggleOrbit));
+$('btnSound').addEventListener('click', blurAfter(toggleSound));
+$('btnHide').addEventListener('click', blurAfter(toggleUI));
+$('cam0').addEventListener('click', blurAfter(() => goPreset(0)));
+$('cam1').addEventListener('click', blurAfter(() => goPreset(1)));
+$('cam2').addEventListener('click', blurAfter(() => goPreset(2)));
+
+document.querySelectorAll('[data-vessel]').forEach(btn => {
+  btn.addEventListener('click', blurAfter(() => {
+    document.querySelectorAll('[data-vessel]').forEach(b => b.classList.toggle('on', b === btn));
+    setVessel(btn.dataset.vessel);
+  }));
+});
+document.querySelectorAll('[data-glaze]').forEach(btn => {
+  btn.addEventListener('click', blurAfter(() => {
+    document.querySelectorAll('[data-glaze]').forEach(b => b.classList.toggle('on', b === btn));
+    setGlaze(btn.dataset.glaze);
+  }));
+});
+$('sep').addEventListener('input', e => {
+  sepV = e.target.value / 100;
+  $('sepVal').textContent = `${e.target.value}%`;
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ═══════════════════════════ shard physics ═══════════════════════════ */
+
+const _tmpV = new THREE.Vector3();
+const _tmpQ = new THREE.Quaternion();
+
+function updateShards(dt, t){
+  if (!vessel) return;
+  for (const s of vessel.shards){
+    const m = s.mesh;
+    if (s.state === 'floating'){
+      let tgt;
+      if (shatterMode && s.or){
+        const a = s.or.w * t + s.or.ph;
+        tgt = _tmpV.set(
+          Math.cos(a) * s.or.r,
+          s.or.y + Math.sin(t * 0.7 + s.or.ph) * s.or.bob,
+          Math.sin(a) * s.or.r
+        );
+      } else {
+        const spread = 0.55 + sepV * 1.4;
+        tgt = _tmpV.copy(s.home).addScaledVector(s.drift, spread);
+        tgt.x += Math.sin(t * 0.6 + s.ph) * 0.03;
+        tgt.y += Math.sin(t * 0.5 + s.ph * 2) * 0.04;
+        tgt.z += Math.cos(t * 0.7 + s.ph) * 0.03;
+        clampFloatTarget(tgt);
+      }
+      // damped spring — dramatic slow-motion suspension
+      const K = 2.2, C = 1.9;
+      s.vel.x += ((tgt.x - m.position.x) * K - s.vel.x * C) * dt;
+      s.vel.y += ((tgt.y - m.position.y) * K - s.vel.y * C) * dt;
+      s.vel.z += ((tgt.z - m.position.z) * K - s.vel.z * C) * dt;
+      m.position.addScaledVector(s.vel, dt);
+      const damp = Math.exp(-dt * 1.1);
+      s.angVel.multiplyScalar(damp);
+      _tmpQ.set(s.angVel.x * dt * 0.5, s.angVel.y * dt * 0.5, s.angVel.z * dt * 0.5, 1).normalize();
+      m.quaternion.premultiply(_tmpQ);
+    } else if (s.state === 'returning'){
+      const K = 60, C = 16;
+      s.vel.x += ((s.home.x - m.position.x) * K - s.vel.x * C) * dt;
+      s.vel.y += ((s.home.y - m.position.y) * K - s.vel.y * C) * dt;
+      s.vel.z += ((s.home.z - m.position.z) * K - s.vel.z * C) * dt;
+      m.position.addScaledVector(s.vel, dt);
+      m.quaternion.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 9));
+      if (m.position.distanceToSquared(s.home) < 2.5e-5 && m.quaternion.angleTo(new THREE.Quaternion()) < 0.02){
+        m.position.copy(s.home);
+        m.quaternion.identity();
+        s.state = 'attached';
+        onShardAttached(s);
+      }
+    } else {
+      // attached: flush, or scrubbed apart by the Separation slider
+      const dir = _tmpV.set(s.home.x, 0.15, s.home.z).normalize();
+      const tx = s.home.x + dir.x * sepV * 0.55;
+      const ty = s.home.y + dir.y * sepV * 0.55;
+      const tz = s.home.z + dir.z * sepV * 0.55;
+      const K = 26, C = 9;
+      s.vel.x += ((tx - m.position.x) * K - s.vel.x * C) * dt;
+      s.vel.y += ((ty - m.position.y) * K - s.vel.y * C) * dt;
+      s.vel.z += ((tz - m.position.z) * K - s.vel.z * C) * dt;
+      m.position.addScaledVector(s.vel, dt);
+      m.quaternion.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 8));
+    }
+  }
+}
+
+/* ═══════════════════════════ hover heat ═══════════════════════════ */
+
+function updateHover(dt){
+  let hit = false;
+  if (pointerActive && shardMeshes.length){
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(shardMeshes, false);
+    if (hits.length){
+      U.uHoverPos.value.copy(hits[0].point);
+      hit = true;
+      const sh = hits[0].object.userData.shard;
+      const actionable = (mode === 'fracture' && sh.state === 'attached') ||
+                         (mode === 'mend' && sh.state === 'floating');
+      renderer.domElement.style.cursor = actionable ? 'pointer' : 'default';
+    }
+  }
+  if (!hit) renderer.domElement.style.cursor = 'default';
+  hoverTarget = hit ? 1 : 0;
+  U.uHoverOn.value += (hoverTarget - U.uHoverOn.value) * Math.min(1, dt * 6);
+}
+
+/* ═══════════════════════════ main loop ═══════════════════════════ */
+
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  U.uTime.value = t;
+
+  // camera preset tween
+  if (camTween){
+    const k = easeInOut(clamp((t - camTween.t0) / camTween.dur, 0, 1));
+    camera.position.lerpVectors(camTween.fp, camTween.tp, k);
+    controls.target.lerpVectors(camTween.ft, camTween.tt, k);
+    if (k >= 1) camTween = null;
+  }
+  controls.update();
+
+  updateMend(dt, t);
+  updateShards(dt, t);
+  updateHover(dt);
+  updateParticles(dt);
+
+  // glaze palette interpolation
+  const gk = 1 - Math.exp(-dt * 3.5);
+  glazeMat.color.lerp(glazeTween.glaze, gk);
+  glazeMat.roughness += (glazeTween.rough - glazeMat.roughness) * gk;
+  glazeMat.clearcoat += (glazeTween.cc - glazeMat.clearcoat) * gk;
+  glazeMat.clearcoatRoughness += (glazeTween.ccr - glazeMat.clearcoatRoughness) * gk;
+  clayMat.color.lerp(glazeTween.clay, gk);
+  U.uGold.value.lerp(glazeTween.gold, gk);
+  plinthRingMat.color.lerp(glazeTween.gold, gk);
+
+  composer.render();
+}
+
+/* ═══════════════════════════ ignite ═══════════════════════════ */
+
+buildVessel('chawan');
+setGlaze('celadon');
+tick();
+</script>
+</body>
+</html>

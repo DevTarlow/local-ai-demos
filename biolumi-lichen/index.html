@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>Bioluminescent Lichen — Kinetic Data Bloom</title>
+<style>
+  :root{
+    --glass: rgba(10, 22, 28, 0.42);
+    --glass-border: rgba(190, 255, 235, 0.14);
+    --ink: #c9efe4;
+    --ink-dim: rgba(201, 239, 228, 0.55);
+    --accent: #4dffc3;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ width:100%; height:100%; overflow:hidden; background:#04090d;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app{ position:fixed; inset:0; }
+  canvas{ display:block; }
+
+  /* ---------- HUD : frosted-glass pill ---------- */
+  #hud{
+    position:fixed; left:18px; bottom:18px; z-index:10;
+    transition: opacity .45s ease, transform .45s ease;
+  }
+  body.ui-hidden #hud{ opacity:0; transform:translateY(14px); pointer-events:none; }
+  .pill{
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    padding:8px 12px; border-radius:999px;
+    background:var(--glass); border:1px solid var(--glass-border);
+    backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    box-shadow: 0 8px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .lbl{ font-size:10px; letter-spacing:.14em; color:var(--ink-dim); padding:0 4px 0 6px; user-select:none; }
+  .sep{ width:1px; height:20px; background:rgba(255,255,255,.10); margin:0 4px; }
+  button{
+    font: 500 11.5px/1 inherit; color:var(--ink); letter-spacing:.02em;
+    background:transparent; border:1px solid transparent; border-radius:999px;
+    padding:7px 11px; cursor:pointer; transition: all .22s ease; user-select:none; white-space:nowrap;
+  }
+  button:hover{ background:rgba(255,255,255,.08); }
+  button.on{ background:rgba(77,255,195,.14); border-color:rgba(77,255,195,.35); color:#eafff6;
+    box-shadow:0 0 14px rgba(77,255,195,.15) inset; }
+  .swatch{ width:20px; height:20px; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.18); }
+  .swatch.on{ border-color:#fff; box-shadow:0 0 10px rgba(255,255,255,.35); }
+  .sw-tw{ background:conic-gradient(from 210deg,#2affb0,#ffc860,#0e6e52,#2affb0); }
+  .sw-my{ background:conic-gradient(from 210deg,#b070ff,#40e8ff,#4024a0,#b070ff); }
+  .sw-sd{ background:conic-gradient(from 210deg,#ffb050,#40ffa0,#a04818,#ffb050); }
+  button .key{ opacity:.45; font-size:10px; margin-left:4px; }
+
+  #hint{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9;
+    font-size:11.5px; color:var(--ink-dim); letter-spacing:.05em; pointer-events:none;
+    text-shadow:0 1px 6px rgba(0,0,0,.8); transition:opacity 1.2s ease; white-space:nowrap;
+  }
+  #hint.fade{ opacity:0; }
+  body.ui-hidden #hint{ opacity:0; }
+
+  #err{
+    position:fixed; inset:0; display:none; place-items:center; z-index:99;
+    color:#ffb4b4; font:13px/1.6 monospace; background:#0a0508; padding:40px; white-space:pre-wrap;
+  }
+  #title{
+    position:fixed; top:20px; left:24px; z-index:8; pointer-events:none; user-select:none;
+    transition:opacity .5s ease;
+  }
+  #title h1{ font-size:12px; font-weight:600; letter-spacing:.34em; color:rgba(210,255,240,.66); text-transform:uppercase; }
+  #title p{ font-size:10px; letter-spacing:.18em; color:rgba(210,255,240,.30); margin-top:5px; }
+  body.ui-hidden #title{ opacity:0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title"><h1>Bioluminescent Lichen</h1><p>Kinetic Data Bloom · Nocturnal Sanctuary</p></div>
+
+<div id="hud">
+  <div class="pill">
+    <span class="lbl">CAM</span>
+    <button data-cam="1" class="cam on">Macro Bloom<span class="key">1</span></button>
+    <button data-cam="2" class="cam">Canopy Drift<span class="key">2</span></button>
+    <button data-cam="3" class="cam">Zen Pond<span class="key">3</span></button>
+    <span class="sep"></span>
+    <span class="lbl">MOOD</span>
+    <button class="swatch sw-tw on" data-theme="twilight" title="Twilight Moss"></button>
+    <button class="swatch sw-my" data-theme="mycelium" title="Deep Mycelium"></button>
+    <button class="swatch sw-sd" data-theme="dawn" title="Solar Dawn"></button>
+    <span class="sep"></span>
+    <button id="btnOrbit" class="on" title="Toggle auto-orbit">⟳ Orbit<span class="key">O</span></button>
+    <button id="btnPulse" class="on" title="Toggle cinematic pulse">✦ Pulse<span class="key">P</span></button>
+    <button id="btnSound" title="Toggle procedural ambient sound">♪ Sound<span class="key">S</span></button>
+    <button id="btnHide" title="Hide UI for clean capture">Hide<span class="key">H</span></button>
+  </div>
+</div>
+
+<div id="hint">move &amp; click the water · drag to explore · 1/2/3 cameras · H hides UI</div>
+<div id="err"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls }    from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer }   from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }       from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass }  from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass }       from 'three/addons/postprocessing/OutputPass.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ======================================================================
+   0. ERROR SURFACE + TEST HOOKS
+   ====================================================================== */
+window.__errors = [];
+window.addEventListener('error', e => window.__errors.push(String(e.message || e.error)));
+window.addEventListener('unhandledrejection', e => window.__errors.push('rejection: ' + e.reason));
+
+/* ======================================================================
+   1. THEMES
+   ====================================================================== */
+const THEMES = {
+  twilight: {
+    label:'Twilight Moss',
+    fog:0x061119, fogD:0.027,
+    waterDeep:0x020a0e, waterShallow:0x0a2f38, sky:0x123243, glow:0x1fe8a4,
+    caps:[0x2affb0, 0xa8ff5e, 0xffc860], moss:0x123c2a, filament:0x35ffc4, vein:0x5cffbc,
+    beam:0x9fffe2, fireflies:[0x3dffb4, 0xffd27a, 0x7de8ff],
+    moon:0x9fc8ff, hemiSky:0x16394a, hemiGnd:0x0a1410, rim:0x2fe8a8,
+    bloom:{ s:0.9, r:0.55, t:0.45 }, exposure:1.12
+  },
+  mycelium: {
+    label:'Deep Mycelium',
+    fog:0x090714, fogD:0.028,
+    waterDeep:0x050310, waterShallow:0x1a1440, sky:0x241a4e, glow:0x8a5cff,
+    caps:[0xb070ff, 0x40e8ff, 0xff7ad9], moss:0x241a44, filament:0x7a8cff, vein:0x9a6bff,
+    beam:0xc9b8ff, fireflies:[0xb070ff, 0x40e8ff, 0xff9ae8],
+    moon:0xb8a8ff, hemiSky:0x241a48, hemiGnd:0x0c0818, rim:0x7a5cff,
+    bloom:{ s:0.95, r:0.6, t:0.42 }, exposure:1.1
+  },
+  dawn: {
+    label:'Solar Dawn',
+    fog:0x140c08, fogD:0.026,
+    waterDeep:0x0c0604, waterShallow:0x33200e, sky:0x4e2c14, glow:0xffa040,
+    caps:[0xffb050, 0x40ffa0, 0xffe08a], moss:0x3a2c12, filament:0xffc878, vein:0xffb860,
+    beam:0xffd9a0, fireflies:[0xffb050, 0x40ffa0, 0xffe8b0],
+    moon:0xffd8b0, hemiSky:0x4a3018, hemiGnd:0x140c06, rim:0xff9840,
+    bloom:{ s:0.8, r:0.55, t:0.5 }, exposure:1.15
+  }
+};
+let theme = THEMES.twilight;
+
+/* ======================================================================
+   2. RENDERER / SCENE / CAMERA / POST
+   ====================================================================== */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));   // cap DPR at 2
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = theme.exposure;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(theme.fog, theme.fogD);
+renderer.setClearColor(theme.fog);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 500);
+camera.position.set(4.5, 3.4, 5.5);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.minDistance = 1.2;
+controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI * 0.52;   // don't dive under the pond
+controls.target.set(0.8, 3.6, 0.5);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  theme.bloom.s, theme.bloom.r, theme.bloom.t);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+/* ======================================================================
+   3. PROCEDURAL TEXTURES (canvas — zero external assets)
+   ====================================================================== */
+function canvasTex(size, draw, { srgb=true, repeat=[1,1] } = {}) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// --- bark : streaky wood grain -----------------------------------------
+const barkMap = canvasTex(512, (g, s) => {
+  g.fillStyle = '#3b2f25'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random()*s, y = Math.random()*s;
+    const len = 14 + Math.random()*130, w = 0.6 + Math.random()*3.2;
+    const v = Math.random();
+    g.strokeStyle = v < 0.45 ? `rgba(22,16,11,${0.16+Math.random()*0.3})`
+                  : v < 0.8  ? `rgba(92,74,55,${0.10+Math.random()*0.22})`
+                             : `rgba(140,120,96,${0.05+Math.random()*0.12})`;
+    g.lineWidth = w;
+    g.beginPath(); g.moveTo(x, y);
+    g.bezierCurveTo(x + (Math.random()-0.5)*7, y + len*0.33,
+                    x + (Math.random()-0.5)*7, y + len*0.66,
+                    x + (Math.random()-0.5)*4, y + len);
+    g.stroke();
+  }
+  // deep fissures
+  for (let i = 0; i < 26; i++) {
+    let x = Math.random()*s, y = 0;
+    g.strokeStyle = `rgba(8,5,3,${0.35+Math.random()*0.3})`;
+    g.lineWidth = 1 + Math.random()*2.4;
+    g.beginPath(); g.moveTo(x, y);
+    while (y < s) { y += 8+Math.random()*20; x += (Math.random()-0.5)*14; g.lineTo(x, y); }
+    g.stroke();
+  }
+  // speckle
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(${Math.random()<0.5?0:190},${Math.random()<0.5?0:170},120,${Math.random()*0.08})`;
+    g.fillRect(Math.random()*s, Math.random()*s, 1.4, 1.4);
+  }
+}, { repeat:[3, 2] });
+
+// --- emissive veins : glowing branching filaments in the wood ----------
+const veinMap = canvasTex(512, (g, s) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, s, s);
+  g.lineCap = 'round';
+  const vein = (x, y, ang, len, w, depth) => {
+    if (depth > 4 || len < 6) return;
+    g.strokeStyle = `rgba(255,255,255,${0.75 - depth*0.13})`;
+    g.shadowColor = '#fff'; g.shadowBlur = 7 - depth;
+    g.lineWidth = w;
+    g.beginPath(); g.moveTo(x, y);
+    let cx = x, cy = y;
+    const steps = 5 + (Math.random()*4|0);
+    for (let i = 0; i < steps; i++) {
+      ang += (Math.random()-0.5)*0.9;
+      cx += Math.cos(ang)*len/steps; cy += Math.sin(ang)*len/steps;
+      g.lineTo(cx, cy);
+    }
+    g.stroke();
+    const branches = 1 + (Math.random()*2|0);
+    for (let b = 0; b < branches; b++)
+      vein(cx, cy, ang + (Math.random()-0.5)*2.2, len*0.62, w*0.62, depth+1);
+  };
+  for (let i = 0; i < 9; i++)
+    vein(Math.random()*s, Math.random()*s, Math.random()*Math.PI*2, 90+Math.random()*130, 2.2, 0);
+}, { srgb:false, repeat:[2, 2] });
+
+// --- soft radial glow sprite -------------------------------------------
+const glowTex = canvasTex(128, (g, s) => {
+  const grd = g.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+  grd.addColorStop(0.0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25,'rgba(255,255,255,0.55)');
+  grd.addColorStop(0.6, 'rgba(255,255,255,0.12)');
+  grd.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, s, s);
+}, { srgb:false });
+
+// --- fern silhouette ----------------------------------------------------
+const fernTex = canvasTex(256, (g, s) => {
+  g.clearRect(0, 0, s, s);
+  g.strokeStyle = 'rgba(6,20,13,0.96)'; g.fillStyle = 'rgba(6,20,13,0.96)';
+  const frond = (ox, oy, ang, len) => {
+    g.lineWidth = 3;
+    let x = ox, y = oy, a = ang;
+    const pts = [];
+    for (let i = 0; i <= 14; i++) {
+      a += 0.028;
+      x += Math.cos(a)*len/14; y -= Math.sin(a)*len/14;
+      pts.push([x, y, a]);
+    }
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    pts.forEach(p => g.lineTo(p[0], p[1])); g.stroke();
+    for (let i = 2; i < pts.length; i++) {
+      const [x, y, a] = pts[i];
+      const ll = len*0.22*(1 - i/pts.length) + 3;
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a+1.25)*ll, y - Math.sin(a+1.25)*ll); g.stroke();
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a-1.9)*ll,  y - Math.sin(a-1.9)*ll); g.stroke();
+    }
+  };
+  for (let i = 0; i < 5; i++)
+    frond(s*0.5 + (Math.random()-0.5)*30, s, -Math.PI/2 + (i-2)*0.42 + (Math.random()-0.5)*0.2, s*0.85);
+}, { srgb:true });
+fernTex.wrapS = fernTex.wrapT = THREE.ClampToEdgeWrapping;
+
+/* ======================================================================
+   4. LIGHTS & SKY
+   ====================================================================== */
+const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGnd, 0.5);
+scene.add(hemi);
+
+const moonLight = new THREE.DirectionalLight(theme.moon, 0.75);
+moonLight.position.set(-40, 55, -70);
+scene.add(moonLight);
+
+const rimLight = new THREE.DirectionalLight(theme.rim, 0.35);   // emerald rim from behind
+rimLight.position.set(20, 8, -30);
+scene.add(rimLight);
+
+const heroLight = new THREE.PointLight(theme.rim, 4.5, 14, 2);  // warm bounce on the bough
+heroLight.position.set(0.8, 3.4, 0.6);
+scene.add(heroLight);
+
+// moon disc
+const moon = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTex, color: theme.moon, transparent:true, opacity:0.85,
+  blending:THREE.AdditiveBlending, depthWrite:false, fog:false }));
+moon.position.set(-95, 78, -170); moon.scale.setScalar(30);
+scene.add(moon);
+
+// stars
+{
+  const N = 420, pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random()*Math.PI*2, e = 0.12 + Math.random()*1.35, r = 260;
+    pos[i*3]   = Math.cos(a)*Math.cos(e)*r;
+    pos[i*3+1] = Math.sin(e)*r;
+    pos[i*3+2] = Math.sin(a)*Math.cos(e)*r;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const stars = new THREE.Points(geo, new THREE.PointsMaterial({
+    color:0xcfe4ff, size:1.5, sizeAttenuation:false, transparent:true, opacity:0.75,
+    fog:false, depthWrite:false }));
+  scene.add(stars);
+}
+
+/* ======================================================================
+   5. THE ANCIENT BOUGH (procedural gnarled driftwood)
+   ====================================================================== */
+const noise1 = x => {
+  const i = Math.floor(x), f = x - i, u = f*f*(3-2*f);
+  const h = n => { const s = Math.sin(n*127.1 + 311.7)*43758.5453; return s - Math.floor(s); };
+  return h(i)*(1-u) + h(i+1)*u;
+};
+
+const barkMat = new THREE.MeshStandardMaterial({
+  map: barkMap, bumpMap: barkMap, bumpScale: 1.6,
+  roughness: 0.92, metalness: 0.02,
+  emissive: new THREE.Color(theme.vein), emissiveMap: veinMap, emissiveIntensity: 0.8
+});
+
+const surfacePoints = [];   // collected for lichen placement: {p, n}
+
+function buildBranch(ctrlPoints, r0, seed) {
+  const curve = new THREE.CatmullRomCurve3(ctrlPoints.map(p => new THREE.Vector3(...p)));
+  const segs = 130, radial = 9;
+  const frames = curve.computeFrenetFrames(segs, false);
+  const radiusAt = t => {
+    const taper = 1 - 0.74*Math.pow(t, 1.2);
+    const gnarl = 0.78 + 0.34*noise1(t*7.3 + seed) + 0.12*Math.sin(t*23 + seed*3);
+    return Math.max(0.028, r0*taper*gnarl);
+  };
+  const pos = [], nor = [], uv = [], idx = [];
+  const P = new THREE.Vector3();
+  for (let i = 0; i <= segs; i++) {
+    const t = i/segs;
+    curve.getPointAt(t, P);
+    const N = frames.normals[i], B = frames.binormals[i];
+    const r = radiusAt(t);
+    for (let j = 0; j <= radial; j++) {
+      const a = j/radial*Math.PI*2;
+      const bump = 1 + 0.22*Math.sin(a*3 + t*14 + seed) + 0.13*Math.sin(a*5 - t*31 + seed*2);
+      const rr = r*bump;
+      const dx = N.x*Math.cos(a) + B.x*Math.sin(a);
+      const dy = N.y*Math.cos(a) + B.y*Math.sin(a);
+      const dz = N.z*Math.cos(a) + B.z*Math.sin(a);
+      pos.push(P.x + dx*rr, P.y + dy*rr, P.z + dz*rr);
+      nor.push(dx, dy, dz);
+      uv.push(j/radial*3, t*5);
+      if (i % 2 === 0 && j % 3 === 0)
+        surfacePoints.push({ p: P.clone().add(new THREE.Vector3(dx, dy, dz).multiplyScalar(rr)),
+                             n: new THREE.Vector3(dx, dy, dz) });
+    }
+  }
+  for (let i = 0; i < segs; i++)
+    for (let j = 0; j < radial; j++) {
+      const a = i*(radial+1) + j, b = a + radial + 1;
+      idx.push(a, b, a+1, b, b+1, a+1);
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal',   new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, barkMat);
+  scene.add(mesh);
+  return curve;
+}
+
+// main bough arcing over the pond
+const mainCurve = buildBranch([
+  [-8.5, 2.1, -3.5], [-5.0, 3.1, -1.5], [-1.5, 4.05, 0.2],
+  [ 1.5, 4.15, 0.8], [ 4.5, 3.4,  2.2], [ 8.2, 2.4, 4.2]
+], 0.55, 3.7);
+
+// child branches
+const childAnchors = [0.32, 0.58, 0.84];
+const childTips = [];
+childAnchors.forEach((t, k) => {
+  const p = mainCurve.getPointAt(t);
+  const dir = (k % 2 === 0) ? 1 : -1;
+  buildBranch([
+    [p.x, p.y, p.z],
+    [p.x + dir*0.5, p.y + 1.5, p.z + dir*0.5],
+    [p.x + dir*0.9, p.y + 2.7, p.z + dir*1.5],
+    [p.x + dir*1.0, p.y + 3.4, p.z + dir*2.4]
+  ], 0.15 - k*0.02, 11 + k*5);
+  childTips.push(new THREE.Vector3(p.x + dir*1.0, p.y + 3.4, p.z + dir*2.4));
+});
+
+const HERO = new THREE.Vector3(0.9, 4.0, 0.7);   // macro focus point on the bough
+
+/* ======================================================================
+   6. BIOLUMINESCENT LICHEN (instanced)
+   ====================================================================== */
+const UP = new THREE.Vector3(0, 1, 0);
+const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(),
+      v3 = new THREE.Vector3(), scl = new THREE.Vector3(), col = new THREE.Color();
+
+// pick spread-out cluster anchors
+const anchors = [];
+{
+  const shuffled = surfacePoints.slice().sort(() => Math.random() - 0.5);
+  for (const sp of shuffled) {
+    if (anchors.length >= 46) break;
+    if (anchors.every(a => a.p.distanceToSquared(sp.p) > 0.30)) anchors.push(sp);
+  }
+}
+
+// --- glowing spore caps -------------------------------------------------
+const capGeo = new THREE.IcosahedronGeometry(1, 1);
+const capMat = new THREE.MeshStandardMaterial({
+  color: 0x224433, roughness: 0.4, metalness: 0,
+  emissive: new THREE.Color(theme.caps[0]), emissiveIntensity: 0.85
+});
+const capMesh = new THREE.InstancedMesh(capGeo, capMat, anchors.length * 9);
+capMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+const capPalette = new Uint8Array(capMesh.count);
+{
+  let n = 0;
+  for (const a of anchors) {
+    const count = 5 + (Math.random()*5 | 0);
+    q.setFromUnitVectors(UP, a.n);
+    for (let i = 0; i < count; i++) {
+      const jitter = new THREE.Vector3((Math.random()-0.5), (Math.random()-0.5), (Math.random()-0.5)).multiplyScalar(0.24);
+      v3.copy(a.p).add(a.n.clone().multiplyScalar(0.02 + Math.random()*0.05)).add(jitter);
+      const s = 0.045 + Math.random()*0.10;
+      scl.set(s, s*0.62, s);
+      m4.compose(v3, q, scl);
+      capMesh.setMatrixAt(n, m4);
+      capPalette[n] = Math.random()*3 | 0;
+      n++;
+    }
+  }
+  capMesh.count = n;
+  capMesh.instanceMatrix.needsUpdate = true;
+}
+scene.add(capMesh);
+
+// --- dark moss tufts -----------------------------------------------------
+const mossGeo = new THREE.IcosahedronGeometry(1, 0);
+const mossMat = new THREE.MeshStandardMaterial({ color: theme.moss, roughness: 1 });
+const mossMesh = new THREE.InstancedMesh(mossGeo, mossMat, anchors.length * 7);
+{
+  let n = 0;
+  for (const a of anchors) {
+    const count = 3 + (Math.random()*5 | 0);
+    for (let i = 0; i < count; i++) {
+      v3.copy(a.p).add(a.n.clone().multiplyScalar(0.01))
+        .add(new THREE.Vector3((Math.random()-0.5), (Math.random()-0.5), (Math.random()-0.5)).multiplyScalar(0.3));
+      q.setFromEuler(new THREE.Euler(Math.random()*3, Math.random()*3, Math.random()*3));
+      const s = 0.05 + Math.random()*0.12;
+      scl.set(s*(0.7+Math.random()*0.8), s*0.55, s*(0.7+Math.random()*0.8));
+      m4.compose(v3, q, scl);
+      mossMesh.setMatrixAt(n++, m4);
+    }
+  }
+  mossMesh.count = n;
+  mossMesh.instanceMatrix.needsUpdate = true;
+}
+scene.add(mossMesh);
+
+// --- branching coral-like filaments --------------------------------------
+function filamentGeometry() {
+  const parts = [];
+  const stalk = new THREE.ConeGeometry(0.022, 0.55, 5, 1);
+  stalk.translate(0, 0.275, 0);
+  parts.push(stalk);
+  for (let i = 0; i < 3; i++) {
+    const h = 0.18 + i*0.14;
+    const br = new THREE.ConeGeometry(0.012, 0.24 - i*0.05, 4, 1);
+    br.translate(0, 0.12 - i*0.025, 0);
+    const g2 = br.clone();
+    const m = new THREE.Matrix4()
+      .makeRotationZ((Math.random()-0.5)*1.6)
+      .multiply(new THREE.Matrix4().makeRotationY(Math.random()*Math.PI*2))
+      .premultiply(new THREE.Matrix4().makeTranslation(0, h, 0));
+    g2.applyMatrix4(m);
+    parts.push(g2);
+  }
+  return BufferGeometryUtils.mergeGeometries(parts);
+}
+const filMat = new THREE.MeshStandardMaterial({
+  color: 0x0d2a20, roughness: 0.6,
+  emissive: new THREE.Color(theme.filament), emissiveIntensity: 0.7
+});
+const filMesh = new THREE.InstancedMesh(filamentGeometry(), filMat, anchors.length * 3);
+{
+  let n = 0;
+  for (const a of anchors) {
+    const count = 1 + (Math.random()*3 | 0);
+    for (let i = 0; i < count; i++) {
+      v3.copy(a.p).add(a.n.clone().multiplyScalar(0.01));
+      const tilt = new THREE.Vector3((Math.random()-0.5), (Math.random()-0.5), (Math.random()-0.5)).multiplyScalar(0.9);
+      const dirN = a.n.clone().add(tilt).normalize();
+      q.setFromUnitVectors(UP, dirN);
+      const s = 0.5 + Math.random()*0.9;
+      scl.set(s, s*(0.8+Math.random()*0.7), s);
+      m4.compose(v3, q, scl);
+      filMesh.setMatrixAt(n++, m4);
+    }
+  }
+  filMesh.count = n;
+  filMesh.instanceMatrix.needsUpdate = true;
+}
+scene.add(filMesh);
+
+// --- cluster glow halos (shader points) ----------------------------------
+const glowUniforms = {
+  uTime:{ value:0 }, uPulse:{ value:1 },
+  uMouse:{ value:new THREE.Vector3(999,0,999) }, uMouseBoost:{ value:0 },
+  uOpacity:{ value:0.4 }
+};
+const glowPalette = new Uint8Array(anchors.length);
+let glowPoints;
+{
+  const N = anchors.length;
+  const pos = new Float32Array(N*3), aCol = new Float32Array(N*3),
+        aSize = new Float32Array(N), aPhase = new Float32Array(N);
+  anchors.forEach((a, i) => {
+    v3.copy(a.p).add(a.n.clone().multiplyScalar(0.14));
+    pos.set([v3.x, v3.y, v3.z], i*3);
+    aSize[i] = 12 + Math.random()*20;
+    aPhase[i] = Math.random();
+    glowPalette[i] = Math.random()*3 | 0;
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aColor',   new THREE.BufferAttribute(aCol, 3));
+  geo.setAttribute('aSize',    new THREE.BufferAttribute(aSize, 1));
+  geo.setAttribute('aPhase',   new THREE.BufferAttribute(aPhase, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: glowUniforms,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      attribute vec3 aColor; attribute float aSize; attribute float aPhase;
+      uniform float uTime, uPulse, uMouseBoost; uniform vec3 uMouse;
+      varying vec3 vColor;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float tw = 0.65 + 0.35*sin(uTime*1.25 + aPhase*6.2831);
+        float breathe = 0.7 + 0.5*uPulse;
+        float md = distance(position, uMouse);
+        float boost = 1.0 + uMouseBoost * exp(-md*md*0.22);
+        vColor = aColor * boost;
+        gl_PointSize = min(aSize * tw * breathe * boost * (200.0 / -mv.z), 56.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vColor; uniform float uOpacity;
+      void main(){
+        float d = length(gl_PointCoord - 0.5);
+        float a = smoothstep(0.5, 0.0, d); a *= a;
+        gl_FragColor = vec4(vColor, a * uOpacity);
+      }`
+  });
+  glowPoints = new THREE.Points(geo, mat);
+  glowPoints.frustumCulled = false;
+  scene.add(glowPoints);
+}
+
+/* ======================================================================
+   7. FIREFLIES / SPORES — harmonic flow-field points
+   ====================================================================== */
+let fireflyPts = null;
+const fireflyUniforms = {
+  uTime:{ value:0 },
+  uMouse:{ value:new THREE.Vector3(999,0,999) },
+  uMouseGlow:{ value:0 },
+  uColA:{ value:new THREE.Color(theme.fireflies[0]) },
+  uColB:{ value:new THREE.Color(theme.fireflies[1]) },
+  uColC:{ value:new THREE.Color(theme.fireflies[2]) }
+};
+{
+  const N = 650;
+  const pos = new Float32Array(N*3), seed = new Float32Array(N), size = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const r = 5.5 + Math.pow(Math.random(), 0.7)*25, a = Math.random()*Math.PI*2;
+    pos[i*3]   = Math.cos(a)*r;
+    pos[i*3+1] = 0.4 + Math.random()*9.5;
+    pos[i*3+2] = Math.sin(a)*r;
+    seed[i] = Math.random();
+    size[i] = 2.5 + Math.random()*7;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: fireflyUniforms,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      attribute float aSeed; attribute float aSize;
+      uniform float uTime, uMouseGlow; uniform vec3 uMouse;
+      uniform vec3 uColA, uColB, uColC;
+      varying vec3 vColor; varying float vAlpha;
+      void main(){
+        float t = uTime;
+        vec3 p = position;
+        // harmonic / curl-like flow field
+        vec3 f;
+        f.x = sin(p.y*0.45 + t*0.35 + aSeed*10.0) + 0.6*sin(p.z*0.8 - t*0.22);
+        f.y = 0.7*sin(p.x*0.35 + t*0.27 + aSeed*7.0) * sin(p.z*0.3 + t*0.19);
+        f.z = cos(p.x*0.40 - t*0.30 + aSeed*13.0) + 0.6*sin(p.y*0.75 + t*0.24);
+        p += f * vec3(1.25, 0.55, 1.25);
+        p.x += sin(t*0.05 + aSeed*20.0)*2.0;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float tw = 0.5 + 0.5*sin(t*2.1 + aSeed*40.0);
+        float md = distance(p, uMouse);
+        float boost = 1.0 + uMouseGlow * exp(-md*md*0.05);
+        vAlpha = (0.30 + 0.55*tw) * boost * 0.62;
+        vColor = mix(uColA, uColB, fract(aSeed*7.31));
+        vColor = mix(vColor, uColC, smoothstep(0.62, 1.0, fract(aSeed*3.77)));
+        gl_PointSize = min(aSize * (0.75 + 0.5*tw) * boost * (150.0 / -mv.z), 20.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vColor; varying float vAlpha;
+      void main(){
+        float d = length(gl_PointCoord - 0.5);
+        float a = smoothstep(0.5, 0.04, d); a *= a;
+        gl_FragColor = vec4(vColor, a * vAlpha);
+      }`
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+  fireflyPts = pts;
+}
+
+/* ======================================================================
+   8. THE MIRROR POND — reflective shader water with ripples
+   ====================================================================== */
+const RIPPLE_N = 10;
+const ripples = [];
+for (let i = 0; i < RIPPLE_N; i++) ripples.push(new THREE.Vector4(0, 0, -100, 0));
+let rippleCursor = 0;
+
+const waterUniforms = {
+  uTime:{ value:0 },
+  uDeep:{ value:new THREE.Color(theme.waterDeep) },
+  uShallow:{ value:new THREE.Color(theme.waterShallow) },
+  uSky:{ value:new THREE.Color(theme.sky) },
+  uGlow:{ value:new THREE.Color(theme.glow) },
+  uFogColor:{ value:new THREE.Color(theme.fog) },
+  uFogDensity:{ value:theme.fogD },
+  uMoonDir:{ value:new THREE.Vector3(-40, 55, -70).normalize() },
+  uRipples:{ value:ripples }
+};
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  vertexShader: /* glsl */`
+    varying vec3 vWorld;
+    void main(){
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: /* glsl */`
+    varying vec3 vWorld;
+    uniform float uTime, uFogDensity;
+    uniform vec3 uDeep, uShallow, uSky, uGlow, uFogColor, uMoonDir;
+    uniform vec4 uRipples[${RIPPLE_N}];
+
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f*f*(3.0 - 2.0*f);
+      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+                 mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+    }
+    float waveH(vec2 p){
+      return vnoise(p*0.8 + uTime*0.14)*0.55 + vnoise(p*2.3 - uTime*0.10)*0.28;
+    }
+
+    void main(){
+      vec2 p = vWorld.xz;
+      // fine procedural wave normals
+      float e = 0.14;
+      float h  = waveH(p);
+      float hx = (waveH(p + vec2(e, 0.0)) - h) / e;
+      float hz = (waveH(p + vec2(0.0, e)) - h) / e;
+      vec3 normal = normalize(vec3(-hx*0.30, 1.0, -hz*0.30));
+
+      // expanding physical ripples
+      float rippleGlow = 0.0;
+      for (int i = 0; i < ${RIPPLE_N}; i++) {
+        vec4 r = uRipples[i];
+        if (r.w < 0.001) continue;
+        float age = uTime - r.z;
+        if (age < 0.0 || age > 7.0) continue;
+        vec2 dv = p - r.xy;
+        float d = length(dv) + 1e-4;
+        float front = age * 2.7;
+        float band = exp(-abs(d - front) * 1.5);
+        float amp = r.w * 0.16 * exp(-age*0.55) * band;
+        float phase = (d - front) * 8.0;
+        normal.xz += (dv / d) * cos(phase) * amp * 3.2;
+        rippleGlow += max(sin(phase), 0.0) * amp * 2.6;
+      }
+      normal = normalize(normal);
+
+      vec3 V = normalize(cameraPosition - vWorld);
+      float fres = pow(1.0 - max(dot(V, normal), 0.0), 3.0);
+
+      vec3 col = mix(uDeep, uShallow, h*0.55);
+      col = mix(col, uSky, fres*0.9);
+
+      // moon glitter
+      vec3 L = normalize(uMoonDir);
+      vec3 H = normalize(L + V);
+      float spec = pow(max(dot(normal, H), 0.0), 340.0) * 0.55;
+      col += vec3(0.72, 0.85, 1.0) * spec;
+
+      // bioluminescent ripple glow (feeds the bloom pass)
+      col += uGlow * rippleGlow;
+
+      // exp2 fog to match the scene
+      float depth = distance(cameraPosition, vWorld);
+      float f = 1.0 - exp(-uFogDensity*uFogDensity*depth*depth);
+      col = mix(col, uFogColor, clamp(f, 0.0, 1.0));
+
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+const water = new THREE.Mesh(new THREE.CircleGeometry(95, 96), waterMat);
+water.rotation.x = -Math.PI/2;
+scene.add(water);
+
+function addRipple(x, z, strength) {
+  ripples[rippleCursor].set(x, z, clock01(), strength);
+  rippleCursor = (rippleCursor + 1) % RIPPLE_N;
+}
+
+/* ======================================================================
+   9. FOREST BACKDROP — instanced pines + foreground ferns + rocks
+   ====================================================================== */
+let fernGroup = null;
+{
+  // merged 3-tier pine silhouette
+  const tiers = [];
+  for (let i = 0; i < 3; i++) {
+    const r = 1 - i*0.26, h = 1.15 - i*0.18, y = i*0.62;
+    const cone = new THREE.ConeGeometry(r*0.55, h, 7);
+    cone.translate(0, y + h*0.5, 0);
+    tiers.push(cone);
+  }
+  const trunk = new THREE.CylinderGeometry(0.05, 0.09, 0.7, 5);
+  trunk.translate(0, 0.35, 0);
+  tiers.push(trunk);
+  const pineGeo = BufferGeometryUtils.mergeGeometries(tiers);
+  const pineMat = new THREE.MeshBasicMaterial({ color: 0x04121a });
+  const pines = new THREE.InstancedMesh(pineGeo, pineMat, 110);
+  const e = new THREE.Euler();
+  for (let i = 0; i < 110; i++) {
+    const a = Math.random()*Math.PI*2;
+    const r = 30 + Math.pow(Math.random(), 0.8)*52;
+    const s = 7 + Math.random()*15;
+    e.set(0, Math.random()*Math.PI, 0);
+    q.setFromEuler(e);
+    v3.set(Math.cos(a)*r, -0.4, Math.sin(a)*r);
+    scl.set(s*(0.8+Math.random()*0.4), s, s*(0.8+Math.random()*0.4));
+    m4.compose(v3, q, scl);
+    pines.setMatrixAt(i, m4);
+  }
+  pines.instanceMatrix.needsUpdate = true;
+  scene.add(pines);
+
+  // rocks near the waterline
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x101a1c, roughness: 1 });
+  const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), rockMat, 16);
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random()*Math.PI*2, r = 9 + Math.random()*24;
+    v3.set(Math.cos(a)*r, -0.15 + Math.random()*0.3, Math.sin(a)*r);
+    q.setFromEuler(new THREE.Euler(Math.random(), Math.random()*3, Math.random()));
+    const s = 0.35 + Math.random()*1.3;
+    scl.set(s*(0.8+Math.random()*0.5), s*0.6, s);
+    m4.compose(v3, q, scl);
+    rocks.setMatrixAt(i, m4);
+  }
+  rocks.instanceMatrix.needsUpdate = true;
+  scene.add(rocks);
+
+  // foreground fern silhouettes
+  fernGroup = new THREE.Group();
+  const fernMat = new THREE.MeshBasicMaterial({
+    map: fernTex, transparent:true, alphaTest:0.05,
+    side:THREE.DoubleSide   // map is already a near-black silhouette; tint white
+  });
+  const fernGeo = new THREE.PlaneGeometry(3.4, 3.4);
+  for (let i = 0; i < 10; i++) {
+    const a = (i/10)*Math.PI*2 + Math.random()*0.5;
+    const r = 8.5 + Math.random()*7;
+    const fern = new THREE.Mesh(fernGeo, fernMat);
+    fern.position.set(Math.cos(a)*r, 1.35, Math.sin(a)*r);
+    fern.lookAt(0, 1.6, 0);
+    fern.rotateY(Math.PI);
+    fern.scale.setScalar(0.8 + Math.random()*0.9);
+    fernGroup.add(fern);
+  }
+  scene.add(fernGroup);
+}
+
+/* ======================================================================
+   10. VOLUMETRIC MOUSE LIGHT BEAM
+   ====================================================================== */
+const beamUniforms = {
+  uColor:{ value:new THREE.Color(theme.beam) },
+  uOpacity:{ value:0.0 }, uTime:{ value:0 }
+};
+const beamGroup = new THREE.Group();
+{
+  const coneGeo = new THREE.ConeGeometry(1.5, 8.5, 24, 1, true);
+  const coneMat = new THREE.ShaderMaterial({
+    uniforms: beamUniforms,
+    transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    blending:THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      uniform vec3 uColor; uniform float uOpacity, uTime;
+      void main(){
+        float vert = pow(vUv.y, 1.7);                       // brighter toward the apex
+        float base = smoothstep(0.0, 0.18, vUv.y);          // soft landing on the water
+        float flick = 0.92 + 0.08*sin(uTime*3.0 + vUv.x*25.0);
+        float a = vert * base * uOpacity * flick * 0.55;
+        gl_FragColor = vec4(uColor, a);
+      }`
+  });
+  const cone = new THREE.Mesh(coneGeo, coneMat);
+  cone.position.y = 4.25;
+  beamGroup.add(cone);
+}
+const beamLight = new THREE.PointLight(theme.beam, 0, 16, 2);
+beamLight.position.y = 1.2;
+beamGroup.add(beamLight);
+beamGroup.position.set(0, 0.02, 8);
+scene.add(beamGroup);
+
+/* ======================================================================
+   11. POINTER INTERACTION — beam, ripples, lichen bloom
+   ====================================================================== */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2(999, 999);
+const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const mouseWorld = new THREE.Vector3(0, 0, 8);     // smoothed target on the water
+const mouseTarget = new THREE.Vector3(0, 0, 8);
+let pointerActive = false, lastMoveRipple = 0, lastRipplePos = new THREE.Vector2(1e9, 1e9);
+let mouseGlow = 0, beamFlash = 0;
+
+renderer.domElement.addEventListener('pointermove', ev => {
+  pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+  pointerActive = true;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(waterPlane, hit)) {
+    mouseTarget.copy(hit);
+    // gentle trailing ripples while moving
+    const now = performance.now();
+    if (hit.distanceTo(mouseWorld) > 1.1 && now - lastMoveRipple > 150) {
+      addRipple(hit.x, hit.z, 0.22);
+      lastMoveRipple = now;
+      lastRipplePos.set(hit.x, hit.z);
+    }
+  }
+});
+renderer.domElement.addEventListener('pointerleave', () => { pointerActive = false; });
+renderer.domElement.addEventListener('pointerdown', ev => {
+  pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(waterPlane, hit)) {
+    addRipple(hit.x, hit.z, 1.0);
+    mouseTarget.copy(hit);
+    beamFlash = 1;
+    chime();
+  }
+});
+
+/* ======================================================================
+   12. CAMERA PRESETS (damped interpolation)
+   ====================================================================== */
+const desiredPos = new THREE.Vector3(), desiredTgt = new THREE.Vector3();
+let camMode = 1, orbitAngle = 0.9, switchTime = -10;
+let userHold = false, lastUserInput = -10;
+
+controls.addEventListener('start', () => { userHold = true; });
+controls.addEventListener('end',   () => { userHold = false; lastUserInput = clock01(); });
+
+const PRESETS = {
+  1: (t, dt) => {   // Macro Bloom — close orbit on the glowing lichen
+    orbitAngle += dt * 0.14;
+    const r = 3.3;
+    desiredPos.set(HERO.x + Math.cos(orbitAngle)*r,
+                   HERO.y + 0.6 + Math.sin(t*0.23)*0.35,
+                   HERO.z + Math.sin(orbitAngle)*r);
+    desiredTgt.copy(HERO);
+  },
+  2: (t, dt) => {   // Canopy Drift — cinematic slow dolly sweep
+    orbitAngle += dt * 0.055;
+    const r = 14.5;
+    desiredPos.set(Math.cos(orbitAngle)*r,
+                   7.6 + Math.sin(t*0.11)*1.9,
+                   Math.sin(orbitAngle)*r);
+    desiredTgt.set(Math.cos(orbitAngle + 0.85)*3.2, 2.6, Math.sin(orbitAngle + 0.85)*3.2);
+  },
+  3: (t, dt) => {   // Zen Pond — low-angle water reflection
+    desiredPos.set(7.6 + Math.sin(t*0.05)*0.7, 0.85, 8.8 + Math.cos(t*0.04)*0.7);
+    desiredTgt.set(0, 3.0, 0);
+  }
+};
+
+function setCam(mode) {
+  camMode = mode;
+  switchTime = clock01();
+  document.querySelectorAll('.cam').forEach(b =>
+    b.classList.toggle('on', +b.dataset.cam === mode));
+}
+
+/* ======================================================================
+   13. UI WIRING + KEYBOARD
+   ====================================================================== */
+let autoOrbit = true, cinematicPulse = true;
+
+const btnOrbit = document.getElementById('btnOrbit');
+const btnPulse = document.getElementById('btnPulse');
+const btnSound = document.getElementById('btnSound');
+const btnHide  = document.getElementById('btnHide');
+
+function toggleOrbit(){ autoOrbit = !autoOrbit; btnOrbit.classList.toggle('on', autoOrbit); }
+function togglePulse(){ cinematicPulse = !cinematicPulse; btnPulse.classList.toggle('on', cinematicPulse); }
+function toggleHide(){ document.body.classList.toggle('ui-hidden'); }
+
+btnOrbit.addEventListener('click', toggleOrbit);
+btnPulse.addEventListener('click', togglePulse);
+btnHide .addEventListener('click', toggleHide);
+btnSound.addEventListener('click', () => setSound(!soundOn));
+
+document.querySelectorAll('.cam').forEach(b =>
+  b.addEventListener('click', () => setCam(+b.dataset.cam)));
+
+document.querySelectorAll('.swatch').forEach(b =>
+  b.addEventListener('click', () => applyTheme(b.dataset.theme)));
+
+window.addEventListener('keydown', ev => {
+  if (ev.repeat) return;
+  const k = ev.key.toLowerCase();
+  if (k === '1') setCam(1);
+  else if (k === '2') setCam(2);
+  else if (k === '3') setCam(3);
+  else if (k === 'h') toggleHide();
+  else if (k === 'o') toggleOrbit();
+  else if (k === 'p') togglePulse();
+  else if (k === 's') setSound(!soundOn);
+});
+
+setTimeout(() => document.getElementById('hint').classList.add('fade'), 7000);
+
+/* ======================================================================
+   14. THEME APPLICATION
+   ====================================================================== */
+function applyTheme(name) {
+  theme = THEMES[name] || THEMES.twilight;
+
+  scene.fog.color.setHex(theme.fog);
+  renderer.setClearColor(theme.fog);
+  renderer.toneMappingExposure = theme.exposure;
+
+  waterUniforms.uDeep.value.setHex(theme.waterDeep);
+  waterUniforms.uShallow.value.setHex(theme.waterShallow);
+  waterUniforms.uSky.value.setHex(theme.sky);
+  waterUniforms.uGlow.value.setHex(theme.glow);
+  waterUniforms.uFogColor.value.setHex(theme.fog);
+  waterUniforms.uFogDensity.value = theme.fogD;
+
+  fireflyUniforms.uColA.value.setHex(theme.fireflies[0]);
+  fireflyUniforms.uColB.value.setHex(theme.fireflies[1]);
+  fireflyUniforms.uColC.value.setHex(theme.fireflies[2]);
+
+  beamUniforms.uColor.value.setHex(theme.beam);
+  beamLight.color.setHex(theme.beam);
+
+  moonLight.color.setHex(theme.moon);
+  moon.material.color.setHex(theme.moon);
+  hemi.color.setHex(theme.hemiSky);
+  hemi.groundColor.setHex(theme.hemiGnd);
+  rimLight.color.setHex(theme.rim);
+  heroLight.color.setHex(theme.rim);
+
+  capMat.emissive.setHex(theme.caps[0]);
+  mossMat.color.setHex(theme.moss);
+  filMat.emissive.setHex(theme.filament);
+  barkMat.emissive.setHex(theme.vein);
+
+  bloomPass.strength = theme.bloom.s;
+  bloomPass.radius   = theme.bloom.r;
+  bloomPass.threshold= theme.bloom.t;
+
+  // recolor instances + halos from the new palettes
+  const glowColAttr = glowPoints.geometry.getAttribute('aColor');
+  for (let i = 0; i < capMesh.count; i++) {
+    col.setHex(theme.caps[capPalette[i]]);
+    capMesh.setColorAt(i, col);
+  }
+  capMesh.instanceColor.needsUpdate = true;
+  for (let i = 0; i < anchors.length; i++) {
+    col.setHex(theme.caps[glowPalette[i]]);
+    glowColAttr.setXYZ(i, col.r, col.g, col.b);
+  }
+  glowColAttr.needsUpdate = true;
+
+  document.querySelectorAll('.swatch').forEach(b =>
+    b.classList.toggle('on', b.dataset.theme === name));
+}
+applyTheme('twilight');
+
+/* ======================================================================
+   15. PROCEDURAL AMBIENT AUDIO (WebAudio — off by default)
+   ====================================================================== */
+let audioCtx = null, soundOn = false;
+let masterGain = null, windGain = null, shimmerGain = null;
+
+function buildAudio() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0;
+  masterGain.connect(audioCtx.destination);
+
+  // shared noise buffer
+  const len = audioCtx.sampleRate * 2;
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {           // brown-ish noise
+    const w = Math.random()*2 - 1;
+    last = (last + 0.02*w) / 1.02;
+    d[i] = last * 3.2;
+  }
+
+  // soft filtered wind
+  const windSrc = audioCtx.createBufferSource();
+  windSrc.buffer = buf; windSrc.loop = true;
+  const windLP = audioCtx.createBiquadFilter();
+  windLP.type = 'lowpass'; windLP.frequency.value = 340; windLP.Q.value = 0.6;
+  windGain = audioCtx.createGain(); windGain.gain.value = 0.16;
+  windSrc.connect(windLP).connect(windGain).connect(masterGain);
+  windSrc.start();
+  const windLFO = audioCtx.createOscillator();
+  windLFO.frequency.value = 0.07;
+  const windLFOAmt = audioCtx.createGain(); windLFOAmt.gain.value = 0.07;
+  windLFO.connect(windLFOAmt).connect(windGain.gain);
+  windLFO.start();
+
+  // high water shimmer
+  const shimSrc = audioCtx.createBufferSource();
+  shimSrc.buffer = buf; shimSrc.loop = true;
+  shimSrc.playbackRate.value = 1.7;
+  const shimBP = audioCtx.createBiquadFilter();
+  shimBP.type = 'bandpass'; shimBP.frequency.value = 4200; shimBP.Q.value = 7;
+  shimmerGain = audioCtx.createGain(); shimmerGain.gain.value = 0.02;
+  shimSrc.connect(shimBP).connect(shimmerGain).connect(masterGain);
+  shimSrc.start();
+  const shimLFO = audioCtx.createOscillator();
+  shimLFO.frequency.value = 0.13;
+  const shimLFOAmt = audioCtx.createGain(); shimLFOAmt.gain.value = 0.012;
+  shimLFO.connect(shimLFOAmt).connect(shimmerGain.gain);
+  shimLFO.start();
+}
+
+function setSound(on) {
+  soundOn = on;
+  btnSound.classList.toggle('on', on);
+  if (on && !audioCtx) buildAudio();
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const t = audioCtx.currentTime;
+  masterGain.gain.cancelScheduledValues(t);
+  masterGain.gain.setTargetAtTime(on ? 0.9 : 0.0, t, 0.4);
+}
+
+const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16];
+function chime() {
+  if (!soundOn || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  const base = 220 * Math.pow(2, PENTATONIC[Math.random()*PENTATONIC.length | 0] / 12);
+  [[1, 0.10, 2.2], [2.01, 0.035, 1.4], [2.99, 0.015, 0.9]].forEach(([mult, amp, dur]) => {
+    const o = audioCtx.createOscillator();
+    o.type = 'sine'; o.frequency.value = base * mult;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(amp, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(masterGain);
+    o.start(t); o.stop(t + dur + 0.1);
+  });
+  // tiny water plink
+  const o = audioCtx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(base * 3.2, t);
+  o.frequency.exponentialRampToValueAtTime(base * 1.6, t + 0.09);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.05, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g).connect(masterGain);
+  o.start(t); o.stop(t + 0.2);
+}
+
+/* ======================================================================
+   16. MAIN LOOP
+   ====================================================================== */
+const clock = new THREE.Clock();
+function clock01(){ return clock.elapsedTime; }
+
+let fpsFrames = 0, fpsLast = performance.now();
+window.__stats = { fps: 0 };
+window.__app = { scene, camera, renderer, setCam, applyTheme, addRipple,
+                 glowPoints, fireflyPts, water, beamGroup, bloomPass, moon,
+                 capMesh, filMesh, mossMesh, fernGroup, barkMat };
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // ---- uniforms / time
+  waterUniforms.uTime.value = t;
+  fireflyUniforms.uTime.value = t;
+  glowUniforms.uTime.value = t;
+  beamUniforms.uTime.value = t;
+
+  // ---- cinematic pulse (breathing rhythm)
+  const pulseRaw = cinematicPulse ? (0.5 + 0.5*Math.sin(t*0.7)) : 0.55;
+  const pulse = pulseRaw*pulseRaw*(3 - 2*pulseRaw);       // smoothstep shaping
+  glowUniforms.uPulse.value = pulse;
+  bloomPass.strength = theme.bloom.s * (0.82 + 0.36*pulse);
+  capMat.emissiveIntensity  = 0.30 + 0.42*pulse;
+  filMat.emissiveIntensity  = 0.26 + 0.36*pulse;
+  barkMat.emissiveIntensity = 0.45 + 0.65*(0.5 + 0.5*Math.sin(t*0.9 + 1.3));
+  heroLight.intensity = 3.2 + 2.6*pulse;
+
+  // ---- pointer beam follows with damping
+  mouseWorld.lerp(mouseTarget, 1 - Math.exp(-6*dt));
+  beamGroup.position.x = mouseWorld.x;
+  beamGroup.position.z = mouseWorld.z;
+  mouseGlow += ((pointerActive ? 1 : 0) - mouseGlow) * (1 - Math.exp(-3*dt));
+  beamFlash *= Math.exp(-2.6*dt);
+  const beamOpacity = (pointerActive ? 0.5 : 0.12) + beamFlash*0.9;
+  beamUniforms.uOpacity.value += (beamOpacity - beamUniforms.uOpacity.value) * (1 - Math.exp(-5*dt));
+  beamLight.intensity = 14*beamUniforms.uOpacity.value + beamFlash*30;
+  glowUniforms.uMouse.value.copy(mouseWorld);
+  glowUniforms.uMouseBoost.value = mouseGlow*1.6 + beamFlash*2.2;
+  fireflyUniforms.uMouse.value.copy(mouseWorld);
+  fireflyUniforms.uMouseGlow.value = mouseGlow*1.2 + beamFlash*1.5;
+
+  // ---- camera: preset follow with damping (yields while user drags)
+  PRESETS[camMode](t, dt);
+  const idle = (t - lastUserInput) > 3.0;
+  const recentSwitch = (t - switchTime) < 2.5;
+  const follow = (autoOrbit || recentSwitch) && !userHold && idle
+               ? 1 - Math.exp(-(recentSwitch ? 2.4 : 1.4)*dt) : 0;
+  if (follow > 0) {
+    camera.position.lerp(desiredPos, follow);
+    controls.target.lerp(desiredTgt, follow);
+  }
+  controls.update();
+
+  composer.render();
+
+  // ---- fps meter (test hook)
+  fpsFrames++;
+  const now = performance.now();
+  if (now - fpsLast > 1000) {
+    window.__stats.fps = Math.round(fpsFrames*1000/(now - fpsLast));
+    fpsFrames = 0; fpsLast = now;
+  }
+  if (!window.__ready) window.__ready = true;
+}
+renderer.setAnimationLoop(animate);
+
+/* ======================================================================
+   17. RESIZE
+   ====================================================================== */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
