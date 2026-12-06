@@ -4,6 +4,10 @@
 # Local browser and verification artifacts
 .verify/
 
+# Temporarily held back until content/video is ready
+frost-on-glass/
+screenshots/frost-on-glass.png
+
 # OS and editor files
 .DS_Store
 Thumbs.db

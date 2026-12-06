@@ -1,6 +1,6 @@
 # AGENTS.md, Local AI Demos
 
-Five self-contained browser demos, each a single `index.html`, plus a root launcher and one screenshot per demo. There is no package manager, build step, test suite, or linter. Everything is static files served over HTTP. All five load Three.js 0.170.0 from `unpkg.com`.
+Four self-contained browser demos, each a single `index.html`, plus a root launcher and one screenshot per demo. There is no package manager, build step, test suite, or linter. Everything is static files served over HTTP. All four load Three.js 0.170.0 from `unpkg.com`.
 
 ## Hard rules
 
@@ -45,13 +45,12 @@ sections and voice; leave untouched prose alone.
 
 ## Layout
 
-- `index.html`: launcher gallery linking all five demos.
+- `index.html`: launcher gallery linking all four demos.
 - `aether-terrarium/index.html`: suspended glass biosphere.
 - `biolumi-lichen/index.html`: bioluminescent pond scene.
-- `frost-on-glass/index.html`: window frost and ice dendrite lab.
 - `kintsugi-fracture/index.html`: ceramic fracture and gold mend lab.
 - `nightline-84/index.html`: synthwave highway racer.
 - `screenshots/`: 1440x900 previews used by the README and launcher. Recapture if a demo's look changes.
 - `README.md`: setup, demo notes, and limits.
 - `LICENSE`: MIT.
-- `.gitignore`: ignores local agent files, verification artifacts, and OS/editor noise.
+- `.gitignore`: ignores local agent files, verification artifacts, held-back demos (`frost-on-glass`), and OS/editor noise.
