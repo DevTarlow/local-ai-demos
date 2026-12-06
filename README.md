@@ -10,12 +10,13 @@ Because they came straight from single-prompt runs, expect a few rough edges her
 | --- | --- |
 | [Aether Terrarium](https://mossaistudio.com/mockups/aether-terrarium-qwen35b-a3b-q4/index.html) | [![A glass biosphere holding a small island, circled by thin gold orbits.](screenshots/aether-terrarium.png)](https://mossaistudio.com/mockups/aether-terrarium-qwen35b-a3b-q4/index.html) |
 | [Bioluminescent Lichen](https://mossaistudio.com/mockups/biolumi-lichen-qwen35b-a3b-q4/index.html) | [![A glowing lichen branch over dark pond water at night, lit by green spores.](screenshots/biolumi-lichen.png)](https://mossaistudio.com/mockups/biolumi-lichen-qwen35b-a3b-q4/index.html) |
+| [Frost on Glass](https://mossaistudio.com/mockups/frost-on-glass/index.html) | [![A frosted four-pane winter window with warm holiday lights outside and crystalline ice dendrites across the glass.](screenshots/frost-on-glass.png)](https://mossaistudio.com/mockups/frost-on-glass/index.html) |
 | [Kintsugi Fracture](https://mossaistudio.com/mockups/kintsugi-fracture/index.html) | [![A dark celadon bowl on a lit pedestal, with fine gold seams across the glaze.](screenshots/kintsugi-fracture.png)](https://mossaistudio.com/mockups/kintsugi-fracture/index.html) |
 | [NIGHTLINE // 84](https://mossaistudio.com/mockups/nightline-84/index.html) | [![A neon highway at sunset with a small car, a setting sun, and a synthwave skyline.](screenshots/nightline-84.png)](https://mossaistudio.com/mockups/nightline-84/index.html) |
 
 ## What is in here
 
-All four demos were made with the same setup:
+All five demos were made with the same setup:
 
 - Model: `Qwen4-35B-A3B-UD-Q4_K_M`
 - Card: RTX 3060 (12 GB)
@@ -25,10 +26,11 @@ All four demos were made with the same setup:
 | --- | --- | --- |
 | [aether-terrarium](aether-terrarium/index.html) | [Aether Terrarium](https://mossaistudio.com/mockups/aether-terrarium-qwen35b-a3b-q4/index.html) | Suspended glass biosphere in Three.js with mouse wind, cloudbursts, 3 mood presets, camera presets (`1`-`3`), and procedural sound (`S`). |
 | [biolumi-lichen](biolumi-lichen/index.html) | [Bioluminescent Lichen](https://mossaistudio.com/mockups/biolumi-lichen-qwen35b-a3b-q4/index.html) | Nocturnal kinetic bloom scene in Three.js with interactive water ripples, 3 color themes, camera views (`1`-`3`), and ambient audio (`S`). |
+| [frost-on-glass](frost-on-glass/index.html) | [Frost on Glass](https://mossaistudio.com/mockups/frost-on-glass/index.html) | Interactive Three.js holiday window with 3 scenes (`1`-`3`), breath/finger/seed tools, temperature slider, freeze/thaw (`F`/`C`), 4-pane toggle (`M`), and sound (`S`). |
 | [kintsugi-fracture](kintsugi-fracture/index.html) | [Kintsugi Fracture](https://mossaistudio.com/mockups/kintsugi-fracture/index.html) | Three.js ceramic and molten gold lab with 3 vessel shapes, 3 glazes, fracture/mend controls, and seam separation. |
 | [nightline-84](nightline-84/index.html) | [NIGHTLINE // 84](https://mossaistudio.com/mockups/nightline-84/index.html) | Synthwave highway racer in Three.js with near-miss boost combos, 3 cameras (`C` or `1`-`3`), keyboard/touch controls, and audio toggle (`M`). |
 
-The root `index.html` is a launcher that links all four demos with a screenshot for each.
+The root `index.html` is a launcher that links all five demos with a screenshot for each.
 
 ## Requirements
 
@@ -50,7 +52,7 @@ If you have Node.js instead of Python, `npx serve` works the same way.
 
 ## Notes and quirks
 
-- All four demos load Three.js (`0.170.0`) from `unpkg.com`, so they won't run offline unless you vendor it locally.
+- All five demos load Three.js (`0.170.0`) from `unpkg.com`, so they won't run offline unless you vendor it locally.
 - Every demo includes an `H` shortcut to hide the HUD if you want a clean view or capture.
 
 ## Contributing
