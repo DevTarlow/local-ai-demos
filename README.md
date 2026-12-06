@@ -1,6 +1,6 @@
 # Local AI Demos
 
-I built these demos using 1 prompt each on local models and put them live at https://mossaistudio.com/lab/#demos. Every demo is a single self-contained `index.html` file, committed as it came out of the run with no cleanup.
+I like running local models through tests on my own setup, which is what a lot of people have too: an RTX 3060 12 GB with 64 GB system RAM on Ubuntu. These demos were built using 1 prompt each and put live at https://mossaistudio.com/lab/#demos. Every demo is a single self-contained `index.html` file, committed as it came out of the run with no cleanup.
 
 Because they came straight from single-prompt runs, expect a few rough edges here and there. The models and cards used are listed below, and I'll keep adding more demos with different models as I test them. This repo has the source if you want to inspect how they work or build on them.
 
