@@ -19,6 +19,7 @@ All four demos were made with the same setup:
 
 - Model: `Qwen4-35B-A3B-UD-Q4_K_M`
 - Card: RTX 3060 (12 GB)
+- RAM: 64GB
 
 | Folder | Demo | Notes |
 | --- | --- | --- |
