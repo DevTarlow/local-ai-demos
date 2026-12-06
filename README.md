@@ -8,10 +8,10 @@ Because they came straight from single-prompt runs, expect a few rough edges her
 
 | Demo | Preview |
 | --- | --- |
-| [Aether Terrarium](aether-terrarium/index.html) | [![A glass biosphere holding a small island, circled by thin gold orbits.](screenshots/aether-terrarium.png)](aether-terrarium/index.html) |
-| [Bioluminescent Lichen](biolumi-lichen/index.html) | [![A glowing lichen branch over dark pond water at night, lit by green spores.](screenshots/biolumi-lichen.png)](biolumi-lichen/index.html) |
-| [Kintsugi Fracture](kintsugi-fracture/index.html) | [![A dark celadon bowl on a lit pedestal, with fine gold seams across the glaze.](screenshots/kintsugi-fracture.png)](kintsugi-fracture/index.html) |
-| [NIGHTLINE // 84](nightline-84/index.html) | [![A neon highway at sunset with a small car, a setting sun, and a synthwave skyline.](screenshots/nightline-84.png)](nightline-84/index.html) |
+| [Aether Terrarium](https://mossaistudio.com/mockups/aether-terrarium-qwen35b-a3b-q4/index.html) | [![A glass biosphere holding a small island, circled by thin gold orbits.](screenshots/aether-terrarium.png)](https://mossaistudio.com/mockups/aether-terrarium-qwen35b-a3b-q4/index.html) |
+| [Bioluminescent Lichen](https://mossaistudio.com/mockups/biolumi-lichen-qwen35b-a3b-q4/index.html) | [![A glowing lichen branch over dark pond water at night, lit by green spores.](screenshots/biolumi-lichen.png)](https://mossaistudio.com/mockups/biolumi-lichen-qwen35b-a3b-q4/index.html) |
+| [Kintsugi Fracture](https://mossaistudio.com/mockups/kintsugi-fracture/index.html) | [![A dark celadon bowl on a lit pedestal, with fine gold seams across the glaze.](screenshots/kintsugi-fracture.png)](https://mossaistudio.com/mockups/kintsugi-fracture/index.html) |
+| [NIGHTLINE // 84](https://mossaistudio.com/mockups/nightline-84/index.html) | [![A neon highway at sunset with a small car, a setting sun, and a synthwave skyline.](screenshots/nightline-84.png)](https://mossaistudio.com/mockups/nightline-84/index.html) |
 
 ## What is in here
 
@@ -22,10 +22,10 @@ All four demos were made with the same setup:
 
 | Folder | Demo | Notes |
 | --- | --- | --- |
-| [aether-terrarium](aether-terrarium/index.html) | Aether Terrarium | Suspended glass biosphere in Three.js with mouse wind, cloudbursts, 3 mood presets, camera presets (`1`-`3`), and procedural sound (`S`). |
-| [biolumi-lichen](biolumi-lichen/index.html) | Bioluminescent Lichen | Nocturnal kinetic bloom scene in Three.js with interactive water ripples, 3 color themes, camera views (`1`-`3`), and ambient audio (`S`). |
-| [kintsugi-fracture](kintsugi-fracture/index.html) | Kintsugi Fracture | Three.js ceramic and molten gold lab with 3 vessel shapes, 3 glazes, fracture/mend controls, and seam separation. |
-| [nightline-84](nightline-84/index.html) | NIGHTLINE // 84 | Synthwave highway racer in Three.js with near-miss boost combos, 3 cameras (`C` or `1`-`3`), keyboard/touch controls, and audio toggle (`M`). |
+| [aether-terrarium](aether-terrarium/index.html) | [Aether Terrarium](https://mossaistudio.com/mockups/aether-terrarium-qwen35b-a3b-q4/index.html) | Suspended glass biosphere in Three.js with mouse wind, cloudbursts, 3 mood presets, camera presets (`1`-`3`), and procedural sound (`S`). |
+| [biolumi-lichen](biolumi-lichen/index.html) | [Bioluminescent Lichen](https://mossaistudio.com/mockups/biolumi-lichen-qwen35b-a3b-q4/index.html) | Nocturnal kinetic bloom scene in Three.js with interactive water ripples, 3 color themes, camera views (`1`-`3`), and ambient audio (`S`). |
+| [kintsugi-fracture](kintsugi-fracture/index.html) | [Kintsugi Fracture](https://mossaistudio.com/mockups/kintsugi-fracture/index.html) | Three.js ceramic and molten gold lab with 3 vessel shapes, 3 glazes, fracture/mend controls, and seam separation. |
+| [nightline-84](nightline-84/index.html) | [NIGHTLINE // 84](https://mossaistudio.com/mockups/nightline-84/index.html) | Synthwave highway racer in Three.js with near-miss boost combos, 3 cameras (`C` or `1`-`3`), keyboard/touch controls, and audio toggle (`M`). |
 
 The root `index.html` is a launcher that links all four demos with a screenshot for each.
 
