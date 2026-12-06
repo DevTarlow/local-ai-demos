@@ -1,8 +1,8 @@
 # Local AI Demos
 
-I built these five demos using 1 prompt each on a local 12 GB card (`Qwen4-35B-A3B-UD-Q4_K_M` on an RTX 3060) and put them live at https://mossaistudio.com/lab/#demos. Every demo is a single self-contained `index.html` file, committed as it came out of the run with no cleanup.
+I built these demos using 1 prompt each on local models and put them live at https://mossaistudio.com/lab/#demos. Every demo is a single self-contained `index.html` file, committed as it came out of the run with no cleanup.
 
-Because they came straight from single-prompt runs, expect a few rough edges here and there. This repo has the source if you want to inspect how they work or build on them, and I'll try other models for later demos.
+Because they came straight from single-prompt runs, expect a few rough edges here and there. The models and cards used are listed below, and I'll keep adding more demos with different models as I test them. This repo has the source if you want to inspect how they work or build on them.
 
 ## Screenshots
 
